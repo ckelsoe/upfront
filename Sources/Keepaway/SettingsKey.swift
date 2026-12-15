@@ -1,0 +1,19 @@
+/// The keys of the app's settings in UserDefaults.
+enum SettingsKey {
+    /// Keepaway hides apps (Bool).
+    static let isEnabled = "isEnabled"
+    /// Hide the previous app when you switch apps (Bool).
+    static let hideOnSwitch = "hideOnSwitch"
+    /// Hide the front app when you click its Dock icon (Bool).
+    static let hideOnReClick = "hideOnReClick"
+    /// Minimize windows into the Dock instead of hiding the app (Bool).
+    static let useMinimize = "useMinimize"
+    /// Keep-open rules ([String: Date]).
+    static let keepOpen = "keepOpen"
+    /// Set once the login item was added at the first launch (Bool).
+    static let didRegisterLoginItem = "didRegisterLoginItem"
+    /// Set once WinDock's "Never auto-hide" list was copied (Bool).
+    static let didImportWinDock = "didImportWinDock"
+
+    static let defaults: [String: Any] = [isEnabled: true, hideOnSwitch: true, hideOnReClick: true, useMinimize: false]
+}

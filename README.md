@@ -1,0 +1,106 @@
+# Keepaway
+
+Keepaway keeps your Mac screen on the app you work in. When you switch apps, Keepaway hides the app you left. The apps you choose stay open, always or for a set time.
+
+A click on the Dock icon of the front app hides that app, as on the Windows taskbar.
+
+## Why Keepaway
+
+On a Mac, each app you open stays on screen until you hide it, and old windows pile up behind your work. Keepaway hides them for you. Pick the few apps you want next to your work, such as a terminal or a browser, and Keepaway leaves them open. Need a reference app for an afternoon? Keep it open for 4 hours, and Keepaway takes care of it after that.
+
+## Features
+
+- Hides the previous app when you switch apps. It hides only apps on the same display as the new app, so each display keeps its own work.
+- Hides the front app when you click its Dock icon. When the app has no open window, the click opens or restores a window instead.
+- Gives each app a keep-open choice in the menu bar panel:
+  - **Auto-Hide**: the default.
+  - **Keep Open**: until you change it.
+  - **Keep Open for 1, 2 or 4 Hours**, or **Keep Open Until Midnight**. The panel shows the time left, for example "Kept open · 52m left".
+- Hides an app like ⌘H does, or minimizes its windows into the Dock.
+- Keeps your choices after a restart.
+- Starts at login. It adds no icon to the Dock.
+- Copies the "Never auto-hide" list from WinDock on first launch, if you used WinDock on this Mac.
+
+## Requirements
+
+- macOS 26 or later.
+- The Accessibility permission. Keepaway uses it to see Dock clicks and to hide or minimize apps.
+
+## Install
+
+Keepaway is in early development, so you build it from source for now. A signed download comes with the first release.
+
+1. Install Xcode in the Applications folder.
+2. Build and install Keepaway:
+
+   ```sh
+   git clone https://github.com/ckelsoe/keepaway.git
+   cd keepaway
+   scripts/bundle.sh --install
+   ```
+
+3. Quit WinDock or any other app that hides apps. When two such apps run, both hide apps.
+4. When macOS asks, allow Keepaway in the Accessibility settings. The **Allow…** button in the Keepaway panel opens them for you.
+5. Click the Keepaway icon (two windows) in the menu bar, and choose the apps that stay open.
+
+## Use Keepaway
+
+Click the Keepaway icon in the menu bar to open its panel.
+
+| Part | What it does |
+|---|---|
+| On/off switch | Turns all hiding on or off. |
+| App list | Shows each running app, and each app with a keep-open choice that is not running. Click the status at the right end of a row to change the choice. |
+| Settings… | Opens the Settings window. |
+| Quit Keepaway | Stops the app until the next login or start. |
+
+A timed choice ends at the next switch away from the app. If the app is in front when the time ends, it stays on screen until you leave it.
+
+## Settings
+
+| Setting | What it does |
+|---|---|
+| Hide the previous app when you switch apps | On by default. |
+| Hide the front app when you click its Dock icon | On by default. |
+| Hide method | **Hide the app (like ⌘H)**, the default, or **Minimize its windows into the Dock**. For minimize, Keepaway offers to turn on the Dock setting "Minimize windows into application icon". When you click **Turn On**, the Dock restarts. |
+| Start at login | Adds or removes the login item. On by default. |
+| Accessibility permission | Shows whether the permission is on, with a button to ask for it. |
+
+## Privacy
+
+Keepaway makes no network connections and collects no data. It stores its settings and your keep-open choices in its macOS preferences. It changes one setting outside itself, the Dock setting above, and only when you click **Turn On**.
+
+## Build from source
+
+You need Xcode. Version 0.1.0 was built with Xcode 27.2.
+
+```sh
+scripts/bundle.sh            # test, build and sign into build.noindex/
+scripts/bundle.sh --install  # also replace /Applications/Keepaway.app and start it
+```
+
+`bundle.sh` signs with the first Developer ID Application identity in your keychain, or ad hoc when there is none. Set `CODESIGN_IDENTITY` to pick another identity. A stable signature keeps the Accessibility permission across rebuilds. After an ad hoc build, macOS asks for the permission again.
+
+The code has two parts:
+
+- `Sources/Core`: the keep-open rules, with tests in `Tests/CoreTests`.
+- `Sources/Keepaway`: the menu bar app, the Settings window and the Accessibility calls.
+
+To see what Keepaway does as you switch apps, stream its debug messages:
+
+```sh
+log stream --level debug --predicate 'subsystem == "dev.kelsoe.keepaway"'
+```
+
+## Known limits
+
+- macOS hides whole apps, so a keep-open choice applies to every window of an app.
+- Version 0.1.0 is new. Tests on Macs with 2 or more displays are still to come.
+
+## Credits
+
+Keepaway grew from the idea of [WinDock](https://github.com/Songhoonma/WinDock), which makes the Mac Dock work like the Windows taskbar. Keepaway is a new code base. Parts of its Accessibility code come from WinDock, © 2026 L2M Group Ltd., under the MIT license.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -30,6 +30,8 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/Keepaway"
 cp scripts/Info.plist "$app/Contents/Info.plist"
+# App icon: rebuild with scripts/make-icons after changing design/icon.svg.
+cp scripts/icons/Assets.car scripts/icons/AppIcon.icns "$app/Contents/Resources/"
 plutil -replace CFBundleVersion -string "$(git rev-list --count HEAD 2>/dev/null || echo 1)" "$app/Contents/Info.plist"
 
 default_identity=$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)

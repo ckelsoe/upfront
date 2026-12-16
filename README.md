@@ -4,8 +4,6 @@ Upfront keeps your Mac screen on the app you work in. When you switch apps, Upfr
 
 A click on the Dock icon of the front app hides that app, as on the Windows taskbar.
 
-Upfront was called Keepaway before version 0.2. On its first launch, it copies Keepaway's settings and keep-open choices.
-
 ## Why Upfront
 
 On a Mac, each app you open stays on screen until you hide it, and old windows pile up behind your work. Upfront hides them for you. Pick the few apps you want next to your work, such as a terminal or a browser, and Upfront leaves them open. Need a reference app for an afternoon? Keep it open for 4 hours, and Upfront takes care of it after that.

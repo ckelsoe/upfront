@@ -33,20 +33,18 @@ On a Mac, each app you open stays on screen until you hide it, and old windows p
 
 ## Install
 
-Upfront is in early development, so you build it from source for now. A signed download comes with the first release.
+1. Download the zip file from the [latest release](https://github.com/ckelsoe/upfront/releases/latest). Open it, move Upfront to the Applications folder, then open Upfront.
+2. Quit WinDock or any other app that hides apps. When two such apps run, both hide apps.
+3. When macOS asks, allow Upfront in the Accessibility settings. The **Allow…** button in the Upfront panel opens them for you.
+4. Click the Upfront icon (two windows) in the menu bar, and choose the apps that stay open.
 
-1. Install Xcode in the Applications folder.
-2. Build and install Upfront:
+To build from source instead, install Xcode in the Applications folder, then run:
 
-   ```sh
-   git clone https://github.com/ckelsoe/upfront.git
-   cd upfront
-   scripts/bundle.sh --install
-   ```
-
-3. Quit WinDock or any other app that hides apps. When two such apps run, both hide apps.
-4. When macOS asks, allow Upfront in the Accessibility settings. The **Allow…** button in the Upfront panel opens them for you.
-5. Click the Upfront icon (two windows) in the menu bar, and choose the apps that stay open.
+```sh
+git clone https://github.com/ckelsoe/upfront.git
+cd upfront
+scripts/bundle.sh --install
+```
 
 ## Use Upfront
 

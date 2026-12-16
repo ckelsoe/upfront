@@ -7,7 +7,7 @@ A macOS 26 menu bar app that hides the app you switch away from. Swift 6.2 packa
 
 ## Policy
 
-- Keep plans, tickets and private notes out of this public repo; they go in the parent workspace's `_bmad-output/upfront/`. Only README, LICENSE, AGENTS.md, CLAUDE.md, `docs/` and code go here.
+- Keep plans, tickets and private notes out of this public repo; they go in the parent workspace's `_bmad-output/upfront/`. Only README, LICENSE, AGENTS.md, CLAUDE.md, `docs/`, `release-notes/` and code go here.
 - Keep the WinDock MIT notice in `LICENSE` and the credit line in `Sources/Upfront/Accessibility.swift`: that code is ported.
 
 ## Where things are

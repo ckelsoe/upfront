@@ -13,7 +13,7 @@ struct AppListView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Toggle(isOn: $isEnabled) {
-                Text("Keepaway").font(.headline)
+                Text("Upfront").font(.headline)
                 Text("Hides the app you switch away from.")
             }
             .toggleStyle(.switch)
@@ -62,7 +62,7 @@ struct AppListView: View {
                 }
                 .keyboardShortcut(",")
                 Spacer()
-                Button("Quit Keepaway") { NSApp.terminate(nil) }
+                Button("Quit Upfront") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
             }
             .buttonStyle(.borderless)
@@ -90,7 +90,7 @@ struct AppListView: View {
     }
 
     private func openAccessibilitySettings() {
-        requestAccessibility()  // adds Keepaway to the list, so you only turn on its switch
+        requestAccessibility()  // adds Upfront to the list, so you only turn on its switch
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 }

@@ -4,15 +4,15 @@ import Core
 import Observation
 import os
 
-/// Debug messages. To watch them: log stream --level debug --predicate 'subsystem == "dev.kelsoe.keepaway"'
-let log = Logger(subsystem: "dev.kelsoe.keepaway", category: "hide")
+/// Debug messages. To watch them: log stream --level debug --predicate 'subsystem == "dev.kelsoe.upfront"'
+let log = Logger(subsystem: "dev.kelsoe.upfront", category: "hide")
 
 /// Watches app switches and Dock clicks, and hides apps.
 @Observable
 final class Engine {
-    /// Apps Keepaway may hide that are running now, for the app list.
+    /// Apps Upfront may hide that are running now, for the app list.
     private(set) var runningApps: [NSRunningApplication] = []
-    /// Keepaway has the Accessibility permission.
+    /// Upfront has the Accessibility permission.
     private(set) var isTrusted = AXIsProcessTrusted()
     /// Apps that stay open when you switch away from them.
     var rules: KeepOpenRules {
@@ -32,6 +32,7 @@ final class Engine {
 
     init() {
         defaults.register(defaults: SettingsKey.defaults)
+        Self.importKeepawaySettings(into: defaults)
         rules = activeRules(defaults.dictionary(forKey: SettingsKey.keepOpen) as? KeepOpenRules ?? [:], now: .now)
     }
 
@@ -70,7 +71,7 @@ final class Engine {
         }
     }
 
-    /// Starts a new copy of Keepaway and quits this one, so the new copy reads the permission afresh.
+    /// Starts a new copy of Upfront and quits this one, so the new copy reads the permission afresh.
     private func relaunch() {
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -85,7 +86,7 @@ final class Engine {
         NSApp.terminate(nil)
     }
 
-    /// A regular app that Keepaway may act on: not Keepaway itself and not system UI.
+    /// A regular app that Upfront may act on: not Upfront itself and not system UI.
     func isUserApp(_ app: NSRunningApplication) -> Bool {
         app.processIdentifier != ProcessInfo.processInfo.processIdentifier
             && app.activationPolicy == .regular
@@ -119,7 +120,7 @@ final class Engine {
     private func appActivated(_ newApp: NSRunningApplication?) {
         refreshRunningApps()
         guard defaults.bool(forKey: SettingsKey.isEnabled) else {
-            lastActiveApp = nil  // so turning Keepaway on later does not hide a stale app
+            lastActiveApp = nil  // so turning Upfront on later does not hide a stale app
             return
         }
         guard let newApp else { return }
@@ -185,7 +186,20 @@ final class Engine {
         log.debug("  \(useMinimize ? "minimize" : "hide") \(app.localizedName ?? "?", privacy: .public): \(done)")
     }
 
-    // MARK: - WinDock
+    // MARK: - Imports
+
+    /// Copies the settings of Keepaway, this app's name before version 0.2, once.
+    private static func importKeepawaySettings(into defaults: UserDefaults) {
+        guard !defaults.bool(forKey: SettingsKey.didImportKeepaway) else { return }
+        defaults.set(true, forKey: SettingsKey.didImportKeepaway)
+        guard let old = defaults.persistentDomain(forName: "dev.kelsoe.keepaway") else { return }
+        let keys = [SettingsKey.isEnabled, SettingsKey.hideOnSwitch, SettingsKey.hideOnReClick, SettingsKey.useMinimize,
+                    SettingsKey.keepOpen, SettingsKey.didImportWinDock]
+        for key in keys {
+            if let value = old[key] { defaults.set(value, forKey: key) }
+        }
+        log.debug("imported Keepaway settings")
+    }
 
     /// Copies WinDock's "Never auto-hide" apps once, as apps that are always kept open.
     private func importWinDockList() {

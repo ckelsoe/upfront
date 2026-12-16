@@ -1,12 +1,14 @@
-# Keepaway
+# Upfront
 
-Keepaway keeps your Mac screen on the app you work in. When you switch apps, Keepaway hides the app you left. The apps you choose stay open, always or for a set time.
+Upfront keeps your Mac screen on the app you work in. When you switch apps, Upfront hides the app you left. The apps you choose stay open, always or for a set time.
 
 A click on the Dock icon of the front app hides that app, as on the Windows taskbar.
 
-## Why Keepaway
+Upfront was called Keepaway before version 0.2. On its first launch, it copies Keepaway's settings and keep-open choices.
 
-On a Mac, each app you open stays on screen until you hide it, and old windows pile up behind your work. Keepaway hides them for you. Pick the few apps you want next to your work, such as a terminal or a browser, and Keepaway leaves them open. Need a reference app for an afternoon? Keep it open for 4 hours, and Keepaway takes care of it after that.
+## Why Upfront
+
+On a Mac, each app you open stays on screen until you hide it, and old windows pile up behind your work. Upfront hides them for you. Pick the few apps you want next to your work, such as a terminal or a browser, and Upfront leaves them open. Need a reference app for an afternoon? Keep it open for 4 hours, and Upfront takes care of it after that.
 
 ## Features
 
@@ -24,35 +26,35 @@ On a Mac, each app you open stays on screen until you hide it, and old windows p
 ## Requirements
 
 - macOS 26 or later.
-- The Accessibility permission. Keepaway uses it to see Dock clicks and to hide or minimize apps.
+- The Accessibility permission. Upfront uses it to see Dock clicks and to hide or minimize apps.
 
 ## Install
 
-Keepaway is in early development, so you build it from source for now. A signed download comes with the first release.
+Upfront is in early development, so you build it from source for now. A signed download comes with the first release.
 
 1. Install Xcode in the Applications folder.
-2. Build and install Keepaway:
+2. Build and install Upfront:
 
    ```sh
-   git clone https://github.com/ckelsoe/keepaway.git
-   cd keepaway
+   git clone https://github.com/ckelsoe/upfront.git
+   cd upfront
    scripts/bundle.sh --install
    ```
 
 3. Quit WinDock or any other app that hides apps. When two such apps run, both hide apps.
-4. When macOS asks, allow Keepaway in the Accessibility settings. The **Allow…** button in the Keepaway panel opens them for you.
-5. Click the Keepaway icon (two windows) in the menu bar, and choose the apps that stay open.
+4. When macOS asks, allow Upfront in the Accessibility settings. The **Allow…** button in the Upfront panel opens them for you.
+5. Click the Upfront icon (two windows) in the menu bar, and choose the apps that stay open.
 
-## Use Keepaway
+## Use Upfront
 
-Click the Keepaway icon in the menu bar to open its panel.
+Click the Upfront icon in the menu bar to open its panel.
 
 | Part | What it does |
 |---|---|
 | On/off switch | Turns all hiding on or off. |
 | App list | Shows each running app, and each app with a keep-open choice that is not running. Click the status at the right end of a row to change the choice. |
 | Settings… | Opens the Settings window. |
-| Quit Keepaway | Stops the app until the next login or start. |
+| Quit Upfront | Stops the app until the next login or start. |
 
 A timed choice ends at the next switch away from the app. If the app is in front when the time ends, it stays on screen until you leave it.
 
@@ -62,13 +64,13 @@ A timed choice ends at the next switch away from the app. If the app is in front
 |---|---|
 | Hide the previous app when you switch apps | On by default. |
 | Hide the front app when you click its Dock icon | On by default. |
-| Hide method | **Hide the app (like ⌘H)**, the default, or **Minimize its windows into the Dock**. For minimize, Keepaway offers to turn on the Dock setting "Minimize windows into application icon". When you click **Turn On**, the Dock restarts. |
+| Hide method | **Hide the app (like ⌘H)**, the default, or **Minimize its windows into the Dock**. For minimize, Upfront offers to turn on the Dock setting "Minimize windows into application icon". When you click **Turn On**, the Dock restarts. |
 | Start at login | Adds or removes the login item. On by default. |
 | Accessibility permission | Shows whether the permission is on, with a button to ask for it. |
 
 ## Privacy
 
-Keepaway makes no network connections and collects no data. It stores its settings and your keep-open choices in its macOS preferences. It changes one setting outside itself, the Dock setting above, and only when you click **Turn On**.
+Upfront makes no network connections and collects no data. It stores its settings and your keep-open choices in its macOS preferences. It changes one setting outside itself, the Dock setting above, and only when you click **Turn On**.
 
 ## Build from source
 
@@ -76,7 +78,7 @@ You need Xcode. Version 0.1.0 was built with Xcode 27.2.
 
 ```sh
 scripts/bundle.sh            # test, build and sign into build.noindex/
-scripts/bundle.sh --install  # also replace /Applications/Keepaway.app and start it
+scripts/bundle.sh --install  # also replace /Applications/Upfront.app and start it
 ```
 
 `bundle.sh` signs with the first Developer ID Application identity in your keychain, or ad hoc when there is none. Set `CODESIGN_IDENTITY` to pick another identity. A stable signature keeps the Accessibility permission across rebuilds. After an ad hoc build, macOS asks for the permission again.
@@ -84,12 +86,12 @@ scripts/bundle.sh --install  # also replace /Applications/Keepaway.app and start
 The code has two parts:
 
 - `Sources/Core`: the keep-open rules, with tests in `Tests/CoreTests`.
-- `Sources/Keepaway`: the menu bar app, the Settings window and the Accessibility calls.
+- `Sources/Upfront`: the menu bar app, the Settings window and the Accessibility calls.
 
-To see what Keepaway does as you switch apps, stream its debug messages:
+To see what Upfront does as you switch apps, stream its debug messages:
 
 ```sh
-log stream --level debug --predicate 'subsystem == "dev.kelsoe.keepaway"'
+log stream --level debug --predicate 'subsystem == "dev.kelsoe.upfront"'
 ```
 
 ## Known limits
@@ -99,7 +101,7 @@ log stream --level debug --predicate 'subsystem == "dev.kelsoe.keepaway"'
 
 ## Credits
 
-Keepaway grew from the idea of [WinDock](https://github.com/Songhoonma/WinDock), which makes the Mac Dock work like the Windows taskbar. Keepaway is a new code base. Parts of its Accessibility code come from WinDock, © 2026 L2M Group Ltd., under the MIT license.
+Upfront grew from the idea of [WinDock](https://github.com/Songhoonma/WinDock), which makes the Mac Dock work like the Windows taskbar. Upfront is a new code base. Parts of its Accessibility code come from WinDock, © 2026 L2M Group Ltd., under the MIT license.
 
 ## License
 

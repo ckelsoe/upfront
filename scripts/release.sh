@@ -21,8 +21,8 @@ if gh release view "$tag" >/dev/null 2>&1; then
 fi
 
 scripts/bundle.sh
-app="build.noindex/Keepaway.app"
-zip="build.noindex/Keepaway-$version.zip"
+app="build.noindex/Upfront.app"
+zip="build.noindex/Upfront-$version.zip"
 
 ditto -c -k --keepParent "$app" "$zip"
 result=$(xcrun notarytool submit "$zip" --keychain-profile "$profile" --wait --timeout 30m --output-format json)
@@ -37,6 +37,6 @@ spctl --assess --type execute --verbose "$app"
 rm "$zip"
 ditto -c -k --keepParent "$app" "$zip"
 
-gh release create "$tag" "$zip" --target "$(git rev-parse HEAD)" --title "Keepaway $version" --notes-file "$notes"
+gh release create "$tag" "$zip" --target "$(git rev-parse HEAD)" --title "Upfront $version" --notes-file "$notes"
 rm -rf "$app"  # one app icon: the build copy does not stay
 echo "Released $tag"

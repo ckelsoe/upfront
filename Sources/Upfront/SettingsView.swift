@@ -33,7 +33,7 @@ struct SettingsView: View {
                     }
                 }
             } footer: {
-                Text("Keepaway hides the previous app only when the new app is on the same display. To keep an app open, click the Keepaway icon in the menu bar.")
+                Text("Upfront hides the previous app only when the new app is on the same display. To keep an app open, click the Upfront icon in the menu bar.")
             }
             Section {
                 Toggle("Start at login", isOn: Binding(
@@ -55,7 +55,7 @@ struct SettingsView: View {
             }
             Section {
                 LabeledContent("Version", value: version)
-                Button("Quit Keepaway") { NSApp.terminate(nil) }
+                Button("Quit Upfront") { NSApp.terminate(nil) }
             }
         }
         .formStyle(.grouped)

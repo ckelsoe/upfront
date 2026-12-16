@@ -1,6 +1,6 @@
 # Behaviour
 
-Each file describes one feature of Keepaway, one row per behaviour. The ID (`<FEATURE>-<nn>`) is stable: a change to a behaviour keeps its ID, and new behaviour takes the next free number. A test that covers a row cites its ID in the test name.
+Each file describes one feature of Upfront, one row per behaviour. The ID (`<FEATURE>-<nn>`) is stable: a change to a behaviour keeps its ID, and new behaviour takes the next free number. A test that covers a row cites its ID in the test name.
 
 | File | Prefix | Feature |
 |---|---|---|

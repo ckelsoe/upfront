@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Keepaway",
+    name: "Upfront",
     platforms: [.macOS("26.0")],
     targets: [
         .target(name: "Core"),
         .executableTarget(
-            name: "Keepaway",
+            name: "Upfront",
             dependencies: ["Core"],
             swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "CoreTests", dependencies: ["Core"]),

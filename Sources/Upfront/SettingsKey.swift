@@ -1,6 +1,6 @@
 /// The keys of the app's settings in UserDefaults.
 enum SettingsKey {
-    /// Keepaway hides apps (Bool).
+    /// Upfront hides apps (Bool).
     static let isEnabled = "isEnabled"
     /// Hide the previous app when you switch apps (Bool).
     static let hideOnSwitch = "hideOnSwitch"
@@ -14,6 +14,8 @@ enum SettingsKey {
     static let didRegisterLoginItem = "didRegisterLoginItem"
     /// Set once WinDock's "Never auto-hide" list was copied (Bool).
     static let didImportWinDock = "didImportWinDock"
+    /// Set once the settings of Keepaway, this app's name before 0.2, were copied (Bool).
+    static let didImportKeepaway = "didImportKeepaway"
 
     static let defaults: [String: Any] = [isEnabled: true, hideOnSwitch: true, hideOnReClick: true, useMinimize: false]
 }

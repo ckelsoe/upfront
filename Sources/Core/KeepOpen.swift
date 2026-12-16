@@ -41,9 +41,113 @@ public enum KeepOpenTime: CaseIterable, Sendable {
     }
 }
 
-/// What an app's row says: "Auto-hide", "Kept open", or "Kept open · 52m left".
-public func statusText(end: Date?, now: Date) -> String {
+/// A keep-open choice in an app's or a set's menu.
+public enum KeepOpenChoice: Hashable, Sendable {
+    case autoHide, keepOpen, untilQuit
+    case timed(KeepOpenTime)
+
+    public var title: String {
+        switch self {
+        case .autoHide: "Auto-Hide"
+        case .keepOpen: "Keep Open"
+        case .untilQuit: "Keep Open Until I Quit It"
+        case .timed(let time): time.title
+        }
+    }
+
+    /// Gives the apps this choice. An until-quit rule is Keep Open in `rules` plus the app in `untilQuit`; any other
+    /// choice takes the app out of `untilQuit` (KEEP-08, KEEP-11). With `keepLonger`, an app whose current rule lasts
+    /// longer keeps it (SET-04); Auto-Hide always applies (SET-05).
+    public func apply(to bundleIDs: some Sequence<String>, rules: inout KeepOpenRules, untilQuit: inout Set<String>,
+                      keepLonger: Bool = false, now: Date, calendar: Calendar = .current) {
+        let end: Date? = switch self {
+        case .autoHide: nil
+        case .keepOpen, .untilQuit: .distantFuture
+        case .timed(let time): time.end(from: now, calendar: calendar)
+        }
+        let length = RuleLength(end: end, untilQuit: self == .untilQuit, now: now)
+        for id in bundleIDs {
+            if keepLonger, self != .autoHide,
+               RuleLength(end: rules[id], untilQuit: untilQuit.contains(id), now: now) > length { continue }
+            rules[id] = end
+            if self == .untilQuit { untilQuit.insert(id) } else { untilQuit.remove(id) }
+        }
+    }
+}
+
+/// How long a rule lasts, to compare two rules (SET-04): Keep Open, then until quit, then the later end time.
+private enum RuleLength: Comparable {
+    case none, ends(Date), untilQuit, keepOpen
+
+    init(end: Date?, untilQuit: Bool, now: Date) {
+        guard let end, end > now else { self = .none; return }
+        self = end != .distantFuture ? .ends(end) : untilQuit ? .untilQuit : .keepOpen
+    }
+}
+
+/// Ends the until-quit rules of those `apps` that are not in `running`: every until-quit app at start-up (KEEP-10), and
+/// the app that quit, with the bundle IDs of the apps that still run (KEEP-09). Other rules do not change.
+public func endUntilQuit(of apps: some Sequence<String>, running: Set<String>, rules: inout KeepOpenRules,
+                         untilQuit: inout Set<String>) {
+    for id in untilQuit.intersection(apps).subtracting(running) {
+        untilQuit.remove(id)
+        rules[id] = nil
+    }
+}
+
+/// The apps whose timed rule has ended (KEEP-12 to KEEP-14). Keep Open and until-quit rules never end.
+public func endedRules(_ rules: KeepOpenRules, now: Date) -> [String] {
+    rules.filter { $0.value <= now }.map(\.key)
+}
+
+/// True when an app whose timed rule has just ended hides now: it runs on screen behind the front app on the same
+/// display, and Upfront hides on a switch (KEEP-12). Otherwise it stays until the next switch away (KEEP-13, KEEP-14).
+public func hidesWhenRuleEnds(isRunning: Bool, isHidden: Bool, isFront: Bool, onSameDisplay: @autoclosure () -> Bool,
+                              isEnabled: Bool, hidesOnSwitch: Bool) -> Bool {
+    isEnabled && hidesOnSwitch && isRunning && !isHidden && !isFront && onSameDisplay()
+}
+
+/// A named group of apps that get a keep-open choice together (SET).
+public struct KeepOpenSet: Codable, Hashable, Sendable {
+    public let name: String
+    public let bundleIDs: [String]
+
+    /// A set of the apps kept open now (SET-01). Nil when the name is blank or no app is kept open: Save is disabled.
+    public init?(name: String, rules: KeepOpenRules, now: Date) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let bundleIDs = activeRules(rules, now: now).keys.sorted()
+        guard !name.isEmpty, !bundleIDs.isEmpty else { return nil }
+        self.name = name
+        self.bundleIDs = bundleIDs
+    }
+}
+
+extension [KeepOpenSet] {
+    /// Adds the set, or replaces the set with the same name, case ignored (SET-02).
+    public mutating func save(_ set: KeepOpenSet) {
+        if let index = firstIndex(where: { $0.name.caseInsensitiveCompare(set.name) == .orderedSame }) {
+            self[index] = set
+        } else {
+            append(set)
+        }
+    }
+
+    /// Removes the set. Keep-open rules do not change (SET-06).
+    public mutating func delete(_ set: KeepOpenSet) {
+        removeAll { $0.name == set.name }
+    }
+}
+
+/// The windows to minimize. A switch away or an ended rule leaves the kept windows open (WINDOW-02, WINDOW-03,
+/// WINDOW-08); a Dock click minimizes them all (WINDOW-05).
+public func windowsToMinimize<Window>(_ windows: [Window], keepingKept: Bool, isKept: (Window) -> Bool) -> [Window] {
+    keepingKept ? windows.filter { !isKept($0) } : windows
+}
+
+/// What an app's row says: "Auto-hide", "Kept open", "Kept open until quit", or "Kept open · 52m left".
+public func statusText(end: Date?, untilQuit: Bool = false, now: Date) -> String {
     guard let end, end > now else { return "Auto-hide" }
+    if untilQuit { return "Kept open until quit" }
     // A rule more than a year out is a "Keep Open" rule (Date.distantFuture).
     if end.timeIntervalSince(now) > 365 * 86_400 { return "Kept open" }
     let minutes = Int((end.timeIntervalSince(now) / 60).rounded(.up))

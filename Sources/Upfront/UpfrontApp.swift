@@ -3,12 +3,12 @@ import ServiceManagement
 import SwiftUI
 
 @main
-struct KeepawayApp: App {
+struct UpfrontApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @AppStorage(SettingsKey.isEnabled) private var isEnabled = true
 
     var body: some Scene {
-        MenuBarExtra("Keepaway", systemImage: isEnabled ? "macwindow.on.rectangle" : "macwindow") {
+        MenuBarExtra("Upfront", systemImage: isEnabled ? "macwindow.on.rectangle" : "macwindow") {
             AppListView()
                 .environment(appDelegate.engine)
         }

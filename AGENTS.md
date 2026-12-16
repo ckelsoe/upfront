@@ -1,0 +1,37 @@
+<!-- bmad:context -->
+<!-- Verified 2026-12-16 against f8dffb8ae33835c6a30eb62dfb6bceea7da38d93. Managed by bmad-project-context; edits inside this block are replaced on refresh. Keep anything you want preserved outside the markers. -->
+
+## Keepaway
+
+A macOS 26 menu bar app that hides the app you switch away from. Swift 6.2 package with no Xcode project: SwiftUI, AppKit and the Accessibility API. Behaviour specs are in `docs/behaviour/`, user docs in `README.md`.
+
+## Policy
+
+- Keep plans, tickets and private notes out of this public repo; they go in the parent workspace's `_bmad-output/keepaway/`. Only README, LICENSE, AGENTS.md, CLAUDE.md, `docs/` and code go here.
+- Keep the WinDock MIT notice in `LICENSE` and the credit line in `Sources/Keepaway/Accessibility.swift`: that code is ported.
+
+## Where things are
+
+- Put decision logic in `Sources/Core/` with a Swift Testing test in `Tests/CoreTests/`; the app target cannot be unit tested.
+- Accessibility and window server calls go in `Sources/Keepaway/Accessibility.swift`; event handling in `Engine.swift`.
+- Each behaviour has an ID in `docs/behaviour/<feature>.md`. A test that covers a row cites its ID in the test name.
+
+## Running and verifying
+
+- Run `scripts/bundle.sh` to test, build and sign. For tests alone, run `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test`: `xcode-select` points to the Command Line Tools, and a bare `swift test` fails to build there.
+- Ask before `scripts/bundle.sh --install`: it quits and replaces the app in `/Applications` on the owner's desktop.
+- Check the UI in the Atlas helper login, but test hiding on the real Mac: the helper has no Accessibility permission for Keepaway.
+- Watch decisions with `/usr/bin/log stream --level debug --predicate 'subsystem == "dev.kelsoe.keepaway"'`. In zsh, a bare `log` is a builtin.
+
+## Conventions that differ from defaults
+
+- The app target uses MainActor default isolation. Observer callbacks enter it with `MainActor.assumeIsolated`.
+- Read settings from UserDefaults at each event through `SettingsKey`; views bind the same keys with `@AppStorage`. Never copy a setting into engine state.
+- Sign with the Developer ID, as `bundle.sh` does by default. An ad hoc signature loses the Accessibility permission on each build.
+
+## Known pitfalls
+
+- A `ScrollView` in the `MenuBarExtra` window has no height of its own. Size it from its measured content, as `AppListView` does.
+- `TimelineView(.everyMinute)` gives the start of the minute as its date. Use `.now` for time-left text.
+
+<!-- /bmad:context -->

@@ -1,0 +1,12 @@
+# Behaviour
+
+Each file describes one feature of Keepaway, one row per behaviour. The ID (`<FEATURE>-<nn>`) is stable: a change to a behaviour keeps its ID, and new behaviour takes the next free number. A test that covers a row cites its ID in the test name.
+
+| File | Prefix | Feature |
+|---|---|---|
+| [switch.md](switch.md) | SWITCH | Hide the previous app on a switch |
+| [dock-click.md](dock-click.md) | DOCK | Hide the front app on a click of its Dock icon |
+| [keep-open.md](keep-open.md) | KEEP | Keep-open choices for an app |
+| [hide-method.md](hide-method.md) | METHOD | Hide or minimize |
+| [permission.md](permission.md) | PERM | The Accessibility permission |
+| [first-launch.md](first-launch.md) | LAUNCH | Login item and WinDock import |

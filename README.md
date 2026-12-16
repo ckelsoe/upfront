@@ -17,7 +17,10 @@ On a Mac, each app you open stays on screen until you hide it, and old windows p
 - Gives each app a keep-open choice in the menu bar panel:
   - **Auto-Hide**: the default.
   - **Keep Open**: until you change it.
+  - **Keep Open Until I Quit It**: until the app quits. The panel shows "Kept open until quit".
   - **Keep Open for 1, 2 or 4 Hours**, or **Keep Open Until Midnight**. The panel shows the time left, for example "Kept open · 52m left".
+- Saves the kept-open apps as a named set, so one click gives a group of apps the same choice.
+- In minimize mode, keeps the windows you pick open while the other windows of the app minimize.
 - Hides an app like ⌘H does, or minimizes its windows into the Dock.
 - Keeps your choices after a restart.
 - Starts at login. It adds no icon to the Dock.
@@ -54,9 +57,16 @@ Click the Upfront icon in the menu bar to open its panel.
 | On/off switch | Turns all hiding on or off. |
 | App list | Shows each running app, and each app with a keep-open choice that is not running. Click the status at the right end of a row to change the choice. |
 | Settings… | Opens the Settings window. |
+| Sets | Gives each app in a saved set the same choice, or deletes the set. **Save Kept-Open Apps as Set…** saves the apps that are kept open now under a name. |
 | Quit Upfront | Stops the app until the next login or start. |
 
-A timed choice ends at the next switch away from the app. If the app is in front when the time ends, it stays on screen until you leave it.
+When a timed choice ends, Upfront hides the app within 30 seconds if a switch would hide it. That is, the app is behind the front app on the same display. If the app is in front or on another display, it stays on screen until you leave it.
+
+An app kept open until you quit it goes back to auto-hide when it quits. If it is not running when Upfront starts, it also goes back to auto-hide.
+
+When you give a set a choice, an app in the set keeps a choice that lasts longer. Keep Open lasts longest, then Until I Quit It, then the later end time. **Auto-Hide** applies to every app in the set. A set can hold apps that are not running: they get the choice and show in grey.
+
+In minimize mode, the menu of a running app lists its windows. Choose a window, then **Keep This Window Open**. When you switch away from the app, its other windows minimize and that window stays. A click on the app's Dock icon still minimizes every window. A window choice ends when the window closes, the app quits or Upfront quits.
 
 ## Settings
 
@@ -70,7 +80,7 @@ A timed choice ends at the next switch away from the app. If the app is in front
 
 ## Privacy
 
-Upfront makes no network connections and collects no data. It stores its settings and your keep-open choices in its macOS preferences. It changes one setting outside itself, the Dock setting above, and only when you click **Turn On**.
+Upfront makes no network connections and collects no data. It stores its settings, your keep-open choices and your sets in its macOS preferences. It changes one setting outside itself, the Dock setting above, and only when you click **Turn On**.
 
 ## Build from source
 
@@ -96,8 +106,8 @@ log stream --level debug --predicate 'subsystem == "dev.kelsoe.upfront"'
 
 ## Known limits
 
-- macOS hides whole apps, so a keep-open choice applies to every window of an app.
-- Version 0.1.0 is new. Tests on Macs with 2 or more displays are still to come.
+- macOS hides whole apps, so in hide mode a choice applies to every window of an app. To keep one window open, use minimize mode.
+- Tests on Macs with 2 or more displays are still to come.
 
 ## Credits
 

@@ -18,6 +18,22 @@ final class Engine {
     var rules: KeepOpenRules {
         didSet { UserDefaults.standard.set(activeRules(rules, now: .now), forKey: SettingsKey.keepOpen) }
     }
+    /// Apps kept open until they quit. Each also has a Keep Open rule in `rules`, so 0.1.0 data needs no change.
+    var untilQuit: Set<String> {
+        didSet { UserDefaults.standard.set(untilQuit.sorted(), forKey: SettingsKey.untilQuit) }
+    }
+    /// Named groups of apps that get a keep-open choice together.
+    var sets: [KeepOpenSet] {
+        didSet {
+            do {
+                UserDefaults.standard.set(try JSONEncoder().encode(sets), forKey: SettingsKey.sets)
+            } catch {
+                log.error("could not save the sets: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+    /// Windows that stay open when the rest of their app minimizes, by process. Kept only while Upfront runs (WINDOW-07).
+    private(set) var keptWindows: [pid_t: [AXUIElement]] = [:]
 
     @ObservationIgnored private var lastActiveApp: NSRunningApplication?
     @ObservationIgnored private var mouseMonitor: Any?
@@ -34,19 +50,36 @@ final class Engine {
         defaults.register(defaults: SettingsKey.defaults)
         Self.importKeepawaySettings(into: defaults)
         rules = activeRules(defaults.dictionary(forKey: SettingsKey.keepOpen) as? KeepOpenRules ?? [:], now: .now)
+        untilQuit = Set(defaults.stringArray(forKey: SettingsKey.untilQuit) ?? [])
+        sets = Self.loadSets(from: defaults)
+    }
+
+    private static func loadSets(from defaults: UserDefaults) -> [KeepOpenSet] {
+        guard let data = defaults.data(forKey: SettingsKey.sets) else { return [] }
+        do {
+            return try JSONDecoder().decode([KeepOpenSet].self, from: data)
+        } catch {
+            log.error("could not read the saved sets, so there are none: \(error.localizedDescription, privacy: .public)")
+            return []
+        }
     }
 
     func start() {
         importWinDockList()
+        // An until-quit app that is not running now quit while Upfront was not running (KEEP-10).
+        endUntilQuit(of: untilQuit, running: Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)),
+                     rules: &rules, untilQuit: &untilQuit)
         let center = NSWorkspace.shared.notificationCenter
         center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated { self?.appActivated(app) }
         }
-        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refreshRunningApps() }
-            }
+        center.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshRunningApps() }
+        }
+        center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { self?.appTerminated(app) }
         }
         refreshRunningApps()
         addMouseMonitor()
@@ -55,6 +88,13 @@ final class Engine {
             MainActor.assumeIsolated { self?.checkTrust() }
         }
         trustTimer?.tolerance = 0.5
+        // shortcut: polls every 20 s, so with the tolerance a hide can come 30 s late; schedule per end time if that matters.
+        // A poll also catches rules that ended while the Mac slept (KEEP-15).
+        let ruleTimer = Timer(timeInterval: 20, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.endRules() }
+        }
+        ruleTimer.tolerance = 10
+        RunLoop.main.add(ruleTimer, forMode: .common)  // .common: it also fires while a menu is open
         // The poll can miss a new grant: AXIsProcessTrusted can stay false in a running process until it restarts.
         // macOS posts this undocumented notification when an Accessibility switch changes.
         DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.accessibility.api"), object: nil, queue: .main) { [weak self] _ in
@@ -95,6 +135,58 @@ final class Engine {
 
     private func refreshRunningApps() {
         runningApps = NSWorkspace.shared.runningApplications.filter { isUserApp($0) && $0.bundleIdentifier != nil }
+    }
+
+    /// Forgets the app's kept windows (WINDOW-06), and ends its until-quit rule when no other copy runs (KEEP-09).
+    private func appTerminated(_ app: NSRunningApplication?) {
+        refreshRunningApps()
+        guard let app else { return }
+        keptWindows[app.processIdentifier] = nil
+        guard let id = app.bundleIdentifier, untilQuit.contains(id) else { return }
+        let running = NSWorkspace.shared.runningApplications.filter {
+            $0.processIdentifier != app.processIdentifier && !$0.isTerminated
+        }
+        // Only the app that quit: an until-quit app that is not running yet keeps its rule until it runs and quits.
+        endUntilQuit(of: [id], running: Set(running.compactMap(\.bundleIdentifier)), rules: &rules, untilQuit: &untilQuit)
+    }
+
+    // MARK: - Keep-open choices
+
+    /// Gives the apps a keep-open choice. With `keepLonger`, an app keeps a rule that lasts longer (SET-04).
+    func apply(_ choice: KeepOpenChoice, to bundleIDs: [String], keepLonger: Bool = false) {
+        choice.apply(to: bundleIDs, rules: &rules, untilQuit: &untilQuit, keepLonger: keepLonger, now: .now)
+    }
+
+    func keepsWindow(_ window: AXUIElement, of app: NSRunningApplication) -> Bool {
+        keptWindows[app.processIdentifier]?.contains { CFEqual($0, window) } ?? false
+    }
+
+    /// Keeps the window open, or not, when the rest of its app minimizes (WINDOW-01).
+    func keepWindow(_ window: AXUIElement, of app: NSRunningApplication, _ keep: Bool) {
+        var kept = keptWindows[app.processIdentifier, default: []].filter { !CFEqual($0, window) }
+        if keep { kept.append(window) }
+        keptWindows[app.processIdentifier] = kept.isEmpty ? nil : kept
+    }
+
+    /// Removes timed rules that have ended, and hides their apps where a switch away would (KEEP-12 to KEEP-15).
+    private func endRules() {
+        let ended = endedRules(rules, now: .now)
+        guard !ended.isEmpty else { return }
+        let front = NSWorkspace.shared.frontmostApplication.flatMap { isUserApp($0) ? $0 : nil } ?? lastActiveApp
+        for id in ended {
+            rules[id] = nil
+            log.debug("rule ended for \(id, privacy: .public)")
+            // Not running: nothing to hide. Each running copy is decided on its own.
+            for app in runningApps where app.bundleIdentifier == id {
+                let hides = hidesWhenRuleEnds(
+                    isRunning: true, isHidden: app.isHidden, isFront: app.processIdentifier == front?.processIdentifier,
+                    onSameDisplay: onSameDisplay(display(of: app), front.flatMap { display(of: $0) },
+                                                 displayCount: NSScreen.screens.count),
+                    isEnabled: defaults.bool(forKey: SettingsKey.isEnabled),
+                    hidesOnSwitch: defaults.bool(forKey: SettingsKey.hideOnSwitch))
+                if hides { hideNow(app, keepingWindows: true) }
+            }
+        }
     }
 
     private func checkTrust() {
@@ -155,7 +247,7 @@ final class Engine {
             log.debug("  \(last.localizedName ?? "?", privacy: .public) is on another display: not hidden")
             return
         }
-        hideNow(last)
+        hideNow(last, keepingWindows: true)
     }
 
     /// A click on the Dock icon of the front app hides it, as on the Windows taskbar. Keep-open rules do not apply:
@@ -176,14 +268,19 @@ final class Engine {
         Task {
             try? await Task.sleep(for: .milliseconds(150))  // let the click reach the app first
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
-            hideNow(front)
+            hideNow(front, keepingWindows: false)  // a Dock click minimizes kept windows too (WINDOW-05)
         }
     }
 
-    private func hideNow(_ app: NSRunningApplication) {
+    /// Hides or minimizes the app. With `keepingWindows`, minimize leaves its kept windows open (WINDOW-02, WINDOW-08).
+    /// Hide mode hides the whole app, so window rules do not apply there (WINDOW-04).
+    private func hideNow(_ app: NSRunningApplication, keepingWindows: Bool) {
         let useMinimize = defaults.bool(forKey: SettingsKey.useMinimize)
-        let done = useMinimize ? minimize(app) : hide(app)
-        log.debug("  \(useMinimize ? "minimize" : "hide") \(app.localizedName ?? "?", privacy: .public): \(done)")
+        let pid = app.processIdentifier
+        var kept = keptWindows[pid] ?? []
+        let done = useMinimize ? minimize(app, keepingKept: keepingWindows, kept: &kept) : hide(app)
+        if kept.count != keptWindows[pid]?.count ?? 0 { keptWindows[pid] = kept.isEmpty ? nil : kept }  // WINDOW-06
+        log.debug("  \(useMinimize ? "minimize" : "hide", privacy: .public) \(app.localizedName ?? "?", privacy: .public): \(done)")
     }
 
     // MARK: - Imports

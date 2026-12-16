@@ -1,6 +1,7 @@
 // Accessibility and window server helpers. The Dock click and display logic comes from WinDock (MIT).
 import AppKit
 import ApplicationServices
+import Core
 
 /// Asks macOS to show its Accessibility permission prompt when the app is not yet allowed.
 func requestAccessibility() {
@@ -52,12 +53,29 @@ func hide(_ app: NSRunningApplication) -> Bool {
     return AXUIElementSetAttributeValue(element, kAXHiddenAttribute as CFString, kCFBooleanTrue) == .success || app.hide()
 }
 
-/// Minimizes every window of the app into the Dock. Hides the app when it has no windows.
-func minimize(_ app: NSRunningApplication) -> Bool {
+/// Minimizes the app's windows into the Dock. With `keepingKept`, the `kept` windows stay open. Removes closed windows
+/// from `kept` (WINDOW-06). Hides the app when it has no windows.
+func minimize(_ app: NSRunningApplication, keepingKept: Bool, kept: inout [AXUIElement]) -> Bool {
     let element = AXUIElementCreateApplication(app.processIdentifier)
-    guard let windows = attribute(element, kAXWindowsAttribute) as? [AXUIElement], !windows.isEmpty else { return hide(app) }
-    let results = windows.map { AXUIElementSetAttributeValue($0, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success }
-    return results.contains(true)
+    guard let windows = attribute(element, kAXWindowsAttribute) as? [AXUIElement] else { return hide(app) }
+    kept.removeAll { keptWindow in !windows.contains { CFEqual($0, keptWindow) } }
+    guard !windows.isEmpty else { return hide(app) }
+    let results = windowsToMinimize(windows, keepingKept: keepingKept) { window in kept.contains { CFEqual($0, window) } }
+        .map { AXUIElementSetAttributeValue($0, kAXMinimizedAttribute as CFString, kCFBooleanTrue) == .success }
+    return results.isEmpty || results.contains(true)  // empty: every window is kept (WINDOW-03)
+}
+
+/// The app's standard windows with their titles, not its helper windows. A window with no title is "Untitled Window"
+/// (WINDOW-01).
+func windows(of app: NSRunningApplication) -> [(element: AXUIElement, title: String)] {
+    let element = AXUIElementCreateApplication(app.processIdentifier)
+    // The panel asks on each redraw, on the main actor: an app that does not answer must not hold it up.
+    AXUIElementSetMessagingTimeout(element, 0.25)
+    let windows = attribute(element, kAXWindowsAttribute) as? [AXUIElement] ?? []
+    return windows.filter { attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole }.map { window in
+        let title = attribute(window, kAXTitleAttribute) as? String ?? ""
+        return (window, title.isEmpty ? "Untitled Window" : title)
+    }
 }
 
 /// macOS's "Minimize windows into application icon" setting. Without it, minimized windows collect

@@ -54,6 +54,35 @@ final class Engine {
             MainActor.assumeIsolated { self?.checkTrust() }
         }
         trustTimer?.tolerance = 0.5
+        // The poll can miss a new grant: AXIsProcessTrusted can stay false in a running process until it restarts.
+        // macOS posts this undocumented notification when an Accessibility switch changes.
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.accessibility.api"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.accessibilityChanged() }
+        }
+    }
+
+    private func accessibilityChanged() {
+        log.debug("accessibility settings changed")
+        Task {
+            try? await Task.sleep(for: .seconds(1))  // the change takes a moment to reach this process
+            checkTrust()
+            if !isTrusted { relaunch() }
+        }
+    }
+
+    /// Starts a new copy of Keepaway and quits this one, so the new copy reads the permission afresh.
+    private func relaunch() {
+        let shell = Process()
+        shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+        shell.arguments = ["-c", "sleep 0.5; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        do {
+            try shell.run()
+        } catch {
+            log.error("could not relaunch: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        log.debug("relaunch to read the Accessibility permission")
+        NSApp.terminate(nil)
     }
 
     /// A regular app that Keepaway may act on: not Keepaway itself and not system UI.

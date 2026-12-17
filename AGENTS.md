@@ -7,7 +7,7 @@ A macOS 26 menu bar app that hides the app you switch away from. Swift 6.2 packa
 
 ## Policy
 
-- Keep plans, tickets and private notes out of this public repo; they go in the parent workspace's `_bmad-output/upfront/`. Only README, LICENSE, AGENTS.md, CLAUDE.md, `docs/`, `release-notes/` and code go here.
+- Keep plans, tickets and private notes out of this public repo; they go in the parent workspace's `_bmad-output/upfront/`. Only README, LICENSE, AGENTS.md, CLAUDE.md, `docs/`, `release-notes/`, code and its tool settings (`.github/`, `.swift-format`) go here.
 - Keep the WinDock MIT notice in `LICENSE` and the credit line in `Sources/Upfront/Accessibility.swift`: that code is ported.
 
 ## Where things are
@@ -19,6 +19,7 @@ A macOS 26 menu bar app that hides the app you switch away from. Swift 6.2 packa
 ## Running and verifying
 
 - Run `scripts/bundle.sh` to test, build and sign. For tests alone, run `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test`: `xcode-select` points to the Command Line Tools, and a bare `swift test` fails to build there.
+- Before each push, run the checks CI runs, with `DEVELOPER_DIR` set as above: `swift format lint --strict -r Sources Tests Package.swift`, `swift build -Xswiftc -warnings-as-errors` and `swift test`. `swift format -i -r Sources Tests Package.swift` fixes format findings.
 - Ask before `scripts/bundle.sh --install`: it quits and replaces the app in `/Applications` on the owner's desktop.
 - Check the UI in the Atlas helper login, but test hiding on the real Mac: the helper has no Accessibility permission for Upfront.
 - Watch decisions with `/usr/bin/log stream --level debug --predicate 'subsystem == "dev.kelsoe.upfront"'`. In zsh, a bare `log` is a builtin.

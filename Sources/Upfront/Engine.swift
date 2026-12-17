@@ -48,7 +48,6 @@ final class Engine {
 
     init() {
         defaults.register(defaults: SettingsKey.defaults)
-        Self.importKeepawaySettings(into: defaults)
         rules = activeRules(defaults.dictionary(forKey: SettingsKey.keepOpen) as? KeepOpenRules ?? [:], now: .now)
         untilQuit = Set(defaults.stringArray(forKey: SettingsKey.untilQuit) ?? [])
         sets = Self.loadSets(from: defaults)
@@ -284,19 +283,6 @@ final class Engine {
     }
 
     // MARK: - Imports
-
-    /// Copies the settings of Keepaway, this app's name before version 0.2, once.
-    private static func importKeepawaySettings(into defaults: UserDefaults) {
-        guard !defaults.bool(forKey: SettingsKey.didImportKeepaway) else { return }
-        defaults.set(true, forKey: SettingsKey.didImportKeepaway)
-        guard let old = defaults.persistentDomain(forName: "dev.kelsoe.keepaway") else { return }
-        let keys = [SettingsKey.isEnabled, SettingsKey.hideOnSwitch, SettingsKey.hideOnReClick, SettingsKey.useMinimize,
-                    SettingsKey.keepOpen, SettingsKey.didImportWinDock]
-        for key in keys {
-            if let value = old[key] { defaults.set(value, forKey: key) }
-        }
-        log.debug("imported Keepaway settings")
-    }
 
     /// Copies WinDock's "Never auto-hide" apps once, as apps that are always kept open.
     private func importWinDockList() {

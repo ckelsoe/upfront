@@ -160,7 +160,9 @@ final class Engine {
     // MARK: - Keep-open choices
 
     /// Gives the apps a keep-open choice. With `keepLonger`, an app keeps a rule that lasts longer (SET-04).
-    func apply(_ choice: KeepOpenChoice, to bundleIDs: [String], keepLonger: Bool = false) {
+    /// Returns what changed, for a set's note (SET-13).
+    @discardableResult
+    func apply(_ choice: KeepOpenChoice, to bundleIDs: [String], keepLonger: Bool = false) -> KeepOpenChange {
         choice.apply(to: bundleIDs, rules: &rules, untilQuit: &untilQuit, keepLonger: keepLonger, now: .now)
     }
 

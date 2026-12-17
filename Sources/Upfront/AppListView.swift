@@ -2,7 +2,7 @@ import AppKit
 import Core
 import SwiftUI
 
-/// The panel of the menu bar icon: an on/off switch, every app with its keep-open choice, and sets of apps.
+/// The panel of the menu bar icon: an on/off switch, a filter, the sets, and every app with its keep-open choice.
 struct AppListView: View {
     @Environment(Engine.self) private var engine
     @Environment(Updates.self) private var updates
@@ -10,11 +10,38 @@ struct AppListView: View {
     @AppStorage(SettingsKey.isEnabled) private var isEnabled = true
     @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = true
     @State private var listHeight: CGFloat = 0
+    @State private var filter = ""
     @State private var isNamingSet = false
     @State private var setName = ""
+    @State private var setToDelete: KeepOpenSet?
     @FocusState private var isSetNameFocused: Bool
+    @FocusState private var isFilterFocused: Bool
 
     var body: some View {
+        // Redraws each minute, so the time left counts down and an app whose rule ended leaves "Kept open".
+        // Uses .now, not the context's date: that is the start of the minute, which adds a minute.
+        TimelineView(.everyMinute) { _ in
+            panel(now: .now)
+        }
+        .frame(width: 340)
+        // A filter left from the last opening would make apps look gone; the filter never has focus on open.
+        .onDisappear {
+            filter = ""
+            isFilterFocused = false
+        }
+        .alert(
+            "Delete the set “\(setToDelete?.name ?? "")”?",
+            isPresented: Binding(get: { setToDelete != nil }, set: { if !$0 { setToDelete = nil } }),
+            presenting: setToDelete
+        ) { set in
+            Button("Delete", role: .destructive) { engine.sets.delete(set) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Its apps keep their current choices.")
+        }
+    }
+
+    private func panel(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // A scheduled check found an update; its window waits behind other windows (UPDATE-05, UPDATE-08).
             if let version = updates.waitingVersion {
@@ -31,7 +58,7 @@ struct AppListView: View {
             }
             Toggle(isOn: $isEnabled) {
                 Text("Upfront").font(.headline)
-                Text("Hides the app you switch away from.")
+                Text(keptOpenSummary(count: activeRules(engine.rules, now: now).count))
             }
             .toggleStyle(.switch)
             .padding(12)
@@ -53,42 +80,25 @@ struct AppListView: View {
                     .foregroundStyle(.secondary)
                     .padding([.horizontal, .top], 12)
             }
-            // Redraws each minute, so the time left counts down and ended rules show Auto-hide.
-            // Uses .now, not the context's date: that is the start of the minute, which adds a minute.
-            TimelineView(.everyMinute) { _ in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(rows) { row in
-                            AppRow(row: row, now: .now)
-                        }
-                    }
-                    .padding(.vertical, 6)
+            TextField("Filter", text: $filter)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Filter")
+                .focused($isFilterFocused)
+                .disabled(isNamingSet)  // Save stores every kept-open app, so they all stay in view
+                .padding([.horizontal, .top], 12)
+            ScrollView {
+                list(now: now)
+                    .padding(.bottom, 6)
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.height
                     } action: {
                         listHeight = $0
                     }
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                // A scroll view has no height of its own, and this window takes the height of its content.
-                .frame(height: min(listHeight, 440))
             }
+            .scrollBounceBehavior(.basedOnSize)
+            // A scroll view has no height of its own, and this window takes the height of its content.
+            .frame(height: min(listHeight, 440))
             .disabled(!isEnabled)
-
-            if isNamingSet {
-                Divider()
-                HStack {
-                    TextField("Set name", text: $setName)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($isSetNameFocused)
-                        .onAppear { isSetNameFocused = true }
-                        .onSubmit(saveSet)
-                    Button("Cancel") { isNamingSet = false }
-                    Button("Save", action: saveSet)
-                        .disabled(newSet == nil)
-                }
-                .padding(12)
-            }
 
             Divider()
             HStack {
@@ -98,64 +108,120 @@ struct AppListView: View {
                 }
                 .keyboardShortcut(",")
                 Spacer()
-                setsMenu
-                    .disabled(!isEnabled)
-                Spacer()
                 Button("Quit Upfront") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
             }
             .buttonStyle(.borderless)
             .padding(12)
         }
-        .frame(width: 340)
     }
 
-    /// Each set with the row choices and Delete Set, and a choice to save the kept-open apps as a set.
-    private var setsMenu: some View {
-        Menu("Sets") {
-            ForEach(engine.sets, id: \.name) { set in
-                Menu(set.name) {
-                    choiceButtons { engine.apply($0, to: set.bundleIDs, keepLonger: true) }
-                    Divider()
-                    Button("Delete Set") { engine.sets.delete(set) }
+    /// Sets, then apps kept open, then the other running apps, each by name and cut down by the filter (PANEL-01 to 03).
+    @ViewBuilder
+    private func list(now: Date) -> some View {
+        let sets = engine.sets.filter { nameMatches($0.name, filter: filter) }
+        let apps = rows.filter { nameMatches($0.name, filter: filter) }
+        let (kept, others) = appSections(apps, id: \.id, isRunning: \.isRunning, rules: engine.rules, now: now)
+        VStack(alignment: .leading, spacing: 0) {
+            if !sets.isEmpty {
+                sectionHeader("Sets")
+                ForEach(sets, id: \.name) { set in
+                    SetRow(set: set, apps: set.bundleIDs.map(row(for:)).sorted(by: byName), now: now) {
+                        setToDelete = set
+                    }
                 }
             }
-            if !engine.sets.isEmpty { Divider() }
-            Button("Save Kept-Open Apps as Set…") {
-                setName = ""
-                isNamingSet = true
+            if !kept.isEmpty {
+                HStack {
+                    sectionHeader("Kept open")
+                    Spacer()
+                    Button("Save as Set…") {
+                        filter = ""
+                        setName = ""
+                        isNamingSet = true
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+                }
+                if isNamingSet { setNameField(now: now) }
+                ForEach(kept) { AppRow(row: $0, now: now) }
             }
-            .disabled(activeRules(engine.rules, now: .now).isEmpty)
+            if !others.isEmpty {
+                sectionHeader("Hides when you leave")
+                ForEach(others) { AppRow(row: $0, now: now) }
+            }
+            let text = filter.trimmingCharacters(in: .whitespaces)
+            if sets.isEmpty, kept.isEmpty, others.isEmpty, !text.isEmpty {
+                Text("No apps match “\(text)”.")
+                    .foregroundStyle(.secondary)
+                    .padding(12)
+            }
         }
-        .menuStyle(.button)
-        .fixedSize()
     }
 
-    /// The set the name field would save, or nil when Save is disabled (SET-01).
-    private var newSet: KeepOpenSet? { KeepOpenSet(name: setName, rules: engine.rules, now: .now) }
+    /// A section title, as in a macOS sidebar.
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 12)
+            .padding(.top, 8)
+    }
 
+    /// The name field of Save as Set… Save stores the kept-open apps; a set with that name is replaced (SET-01, SET-02).
+    private func setNameField(now: Date) -> some View {
+        let replaced = engine.sets.named(setName)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                TextField("Set name", text: $setName)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel("Set name")
+                    .focused($isSetNameFocused)
+                    .onAppear { isSetNameFocused = true }
+                    .onSubmit(saveSet)
+                Button("Cancel") { isNamingSet = false }
+                Button(replaced == nil ? "Save" : "Replace", action: saveSet)
+                    .disabled(KeepOpenSet(name: setName, rules: engine.rules, now: now) == nil)
+            }
+            if let replaced {
+                Text("Replaces the set “\(replaced.name)”.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+    }
+
+    /// Reads the name when called, not from the last redraw: Return can come before the redraw of the last key.
     private func saveSet() {
-        guard let newSet else { return }
-        engine.sets.save(newSet)
+        guard let set = KeepOpenSet(name: setName, rules: engine.rules, now: .now) else { return }
+        engine.sets.save(set)
         isNamingSet = false
     }
 
     /// Running apps, plus apps with a keep-open rule that are not running, by name.
     private var rows: [AppRowData] {
-        var rows = engine.runningApps.map {
-            AppRowData(
-                id: $0.bundleIdentifier ?? "", name: $0.localizedName ?? $0.bundleIdentifier ?? "?", icon: $0.icon,
-                app: $0)
+        let ids = Set(engine.runningApps.compactMap(\.bundleIdentifier)).union(engine.rules.keys)
+        return ids.map(row(for:)).sorted(by: byName)
+    }
+
+    /// The row of an app: running, installed but not running, or not installed (its bundle ID in grey, SET-10).
+    private func row(for id: String) -> AppRowData {
+        if let app = engine.runningApps.first(where: { $0.bundleIdentifier == id }) {
+            return AppRowData(id: id, name: app.localizedName ?? id, icon: app.icon, app: app)
         }
-        let running = Set(rows.map(\.id))
-        for id in engine.rules.keys where !running.contains(id) {
-            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
-            rows.append(
-                AppRowData(
-                    id: id, name: url.map(appName) ?? id,
-                    icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) }, app: nil))
-        }
-        return rows.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+        return AppRowData(
+            id: id, name: url.map(appName) ?? id, icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) },
+            app: nil)
+    }
+
+    private func byName(_ a: AppRowData, _ b: AppRowData) -> Bool {
+        a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
     }
 
     private func appName(_ url: URL) -> String {
@@ -189,6 +255,60 @@ private func choiceButtons(_ choose: @escaping (KeepOpenChoice) -> Void) -> some
     }
 }
 
+/// A set: name, app count and status, one choice menu for all its apps, and a disclosure with its apps
+/// (SET-09, SET-10).
+private struct SetRow: View {
+    @Environment(Engine.self) private var engine
+    let set: KeepOpenSet
+    let apps: [AppRowData]
+    let now: Date
+    let delete: () -> Void
+    @State private var isExpanded = false
+    /// What the last choice for this set did; the next choice replaces it (SET-13).
+    @State private var note: String?
+
+    var body: some View {
+        let status = set.status(rules: engine.rules, now: now)
+        let anyKept = set.bundleIDs.contains { isKeptOpen($0, rules: engine.rules, now: now) }
+        DisclosureGroup(isExpanded: $isExpanded) {
+            VStack(spacing: 0) {
+                ForEach(apps) { AppRow(row: $0, now: now) }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    Text(set.name).lineLimit(1)
+                    if !set.bundleIDs.isEmpty {
+                        Text(appCount(set.bundleIDs.count)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    Menu {
+                        // A set with no apps has nothing to choose for, but it can still be deleted (SET-12).
+                        Group {
+                            choiceButtons { note = engine.apply($0, to: set.bundleIDs, keepLonger: true).setNote }
+                        }
+                        .disabled(set.bundleIDs.isEmpty)
+                        Divider()
+                        Button("Delete Set…", action: delete)
+                    } label: {
+                        Text(status).foregroundStyle(anyKept ? Color.accentColor : .secondary)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.borderless)
+                    .fixedSize()
+                    .accessibilityLabel("\(set.name), \(status)")
+                }
+                if let note {
+                    Text(note).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.trailing, 12)  // the app rows below bring their own
+        }
+        .padding(.leading, 12)
+        .padding(.vertical, 4)
+    }
+}
+
 private struct AppRow: View {
     @Environment(Engine.self) private var engine
     @AppStorage(SettingsKey.useMinimize) private var useMinimize = false
@@ -196,7 +316,7 @@ private struct AppRow: View {
     let now: Date
 
     var body: some View {
-        let end = engine.rules[row.id]
+        let status = statusText(end: engine.rules[row.id], untilQuit: engine.untilQuit.contains(row.id), now: now)
         let keptOpen = isKeptOpen(row.id, rules: engine.rules, now: now)
         HStack(spacing: 8) {
             Group {
@@ -213,21 +333,40 @@ private struct AppRow: View {
             Spacer(minLength: 8)
             Menu {
                 choiceButtons { engine.apply($0, to: [row.id]) }
+                setChoices
                 // Hide mode hides whole apps, so it has no window choices (WINDOW-04).
                 if useMinimize, let app = row.app {
                     windowChoices(app)
                 }
             } label: {
-                Text(statusText(end: end, untilQuit: engine.untilQuit.contains(row.id), now: now))
-                    .foregroundStyle(keptOpen ? Color.accentColor : .secondary)
+                // An app that hides shows only the menu's chevron, so the kept-open apps stand out (PANEL-02).
+                if keptOpen { Text(status).foregroundStyle(Color.accentColor) }
             }
             .menuStyle(.button)
             .buttonStyle(.borderless)
             .fixedSize()
+            .accessibilityLabel("\(row.name), \(status)")  // PANEL-05
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 4)
-        .help(row.isRunning ? row.id : "\(row.id) (not running)")
+        .help(row.isRunning ? "" : "Not running")
+    }
+
+    /// Each set, with a check mark when it holds the app; a choice adds or removes the app (SET-11).
+    @ViewBuilder
+    private var setChoices: some View {
+        if !engine.sets.isEmpty {
+            Divider()
+            Menu("Sets") {
+                ForEach(engine.sets, id: \.name) { set in
+                    Toggle(
+                        set.name,
+                        isOn: Binding(
+                            get: { set.bundleIDs.contains(row.id) },
+                            set: { engine.sets.save(set.including(row.id, $0)) }))
+                }
+            }
+        }
     }
 
     /// Each window of the app by title, with Keep This Window Open (WINDOW-01). Read when the menu builds, so a title

@@ -48,7 +48,6 @@ final class Engine {
 
     init() {
         defaults.register(defaults: SettingsKey.defaults)
-        Self.importKeepawaySettings(into: defaults)
         rules = activeRules(defaults.dictionary(forKey: SettingsKey.keepOpen) as? KeepOpenRules ?? [:], now: .now)
         untilQuit = Set(defaults.stringArray(forKey: SettingsKey.untilQuit) ?? [])
         sets = Self.loadSets(from: defaults)
@@ -59,7 +58,8 @@ final class Engine {
         do {
             return try JSONDecoder().decode([KeepOpenSet].self, from: data)
         } catch {
-            log.error("could not read the saved sets, so there are none: \(error.localizedDescription, privacy: .public)")
+            log.error(
+                "could not read the saved sets, so there are none: \(error.localizedDescription, privacy: .public)")
             return []
         }
     }
@@ -67,17 +67,21 @@ final class Engine {
     func start() {
         importWinDockList()
         // An until-quit app that is not running now quit while Upfront was not running (KEEP-10).
-        endUntilQuit(of: untilQuit, running: Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)),
-                     rules: &rules, untilQuit: &untilQuit)
+        endUntilQuit(
+            of: untilQuit, running: Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier)),
+            rules: &rules, untilQuit: &untilQuit)
         let center = NSWorkspace.shared.notificationCenter
-        center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+        center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) {
+            [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated { self?.appActivated(app) }
         }
-        center.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+        center.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) {
+            [weak self] _ in
             MainActor.assumeIsolated { self?.refreshRunningApps() }
         }
-        center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+        center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) {
+            [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated { self?.appTerminated(app) }
         }
@@ -97,7 +101,9 @@ final class Engine {
         RunLoop.main.add(ruleTimer, forMode: .common)  // .common: it also fires while a menu is open
         // The poll can miss a new grant: AXIsProcessTrusted can stay false in a running process until it restarts.
         // macOS posts this undocumented notification when an Accessibility switch changes.
-        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.accessibility.api"), object: nil, queue: .main) { [weak self] _ in
+        DistributedNotificationCenter.default().addObserver(
+            forName: .init("com.apple.accessibility.api"), object: nil, queue: .main
+        ) { [weak self] _ in
             MainActor.assumeIsolated { self?.accessibilityChanged() }
         }
     }
@@ -147,7 +153,8 @@ final class Engine {
             $0.processIdentifier != app.processIdentifier && !$0.isTerminated
         }
         // Only the app that quit: an until-quit app that is not running yet keeps its rule until it runs and quits.
-        endUntilQuit(of: [id], running: Set(running.compactMap(\.bundleIdentifier)), rules: &rules, untilQuit: &untilQuit)
+        endUntilQuit(
+            of: [id], running: Set(running.compactMap(\.bundleIdentifier)), rules: &rules, untilQuit: &untilQuit)
     }
 
     // MARK: - Keep-open choices
@@ -174,14 +181,17 @@ final class Engine {
         guard !ended.isEmpty else { return }
         let front = NSWorkspace.shared.frontmostApplication.flatMap { isUserApp($0) ? $0 : nil } ?? lastActiveApp
         for id in ended {
+            let planned = rules[id]?.formatted(.iso8601) ?? "?"
             rules[id] = nil
-            log.debug("rule ended for \(id, privacy: .public)")
+            // .notice, which macOS keeps: the gap between the planned end and this line shows any App Nap delay.
+            log.notice("rule ended for \(id, privacy: .public), planned end \(planned, privacy: .public)")
             // Not running: nothing to hide. Each running copy is decided on its own.
             for app in runningApps where app.bundleIdentifier == id {
                 let hides = hidesWhenRuleEnds(
                     isRunning: true, isHidden: app.isHidden, isFront: app.processIdentifier == front?.processIdentifier,
-                    onSameDisplay: onSameDisplay(display(of: app), front.flatMap { display(of: $0) },
-                                                 displayCount: NSScreen.screens.count),
+                    onSameDisplay: onSameDisplay(
+                        display(of: app), front.flatMap { display(of: $0) },
+                        displayCount: NSScreen.screens.count),
                     isEnabled: defaults.bool(forKey: SettingsKey.isEnabled),
                     hidesOnSwitch: defaults.bool(forKey: SettingsKey.hideOnSwitch))
                 if hides { hideNow(app, keepingWindows: true) }
@@ -223,7 +233,8 @@ final class Engine {
         guard isUserApp(newApp) else { return }
         log.debug("switch to \(newApp.localizedName ?? "?", privacy: .public)")
         if defaults.bool(forKey: SettingsKey.hideOnSwitch), let last = lastActiveApp,
-           !isKeptOpen(last.bundleIdentifier, rules: rules, now: .now) {
+            !isKeptOpen(last.bundleIdentifier, rules: rules, now: .now)
+        {
             hideAfterSwitch(last, newApp: newApp, retry: true)
         }
         lastActiveApp = newApp
@@ -254,10 +265,12 @@ final class Engine {
     /// the click asks for it.
     private func mouseDown(at point: CGPoint?) {
         guard defaults.bool(forKey: SettingsKey.isEnabled), defaults.bool(forKey: SettingsKey.hideOnReClick),
-              let point, let item = dockItem(at: point) else { return }
+            let point, let item = dockItem(at: point)
+        else { return }
         // isUserApp, not isHidden: right after a click shows an app, isHidden can still read true.
         guard let front = NSWorkspace.shared.frontmostApplication, isUserApp(front),
-              dockItemIsApp(itemURL: item.url, itemTitle: item.title, appURL: front.bundleURL, appName: front.localizedName)
+            dockItemIsApp(
+                itemURL: item.url, itemTitle: item.title, appURL: front.bundleURL, appName: front.localizedName)
         else { return }
         // With no window on screen, the click restores a minimized window or opens one: never hide then.
         guard hasWindowOnScreen(front.processIdentifier) else {
@@ -280,23 +293,12 @@ final class Engine {
         var kept = keptWindows[pid] ?? []
         let done = useMinimize ? minimize(app, keepingKept: keepingWindows, kept: &kept) : hide(app)
         if kept.count != keptWindows[pid]?.count ?? 0 { keptWindows[pid] = kept.isEmpty ? nil : kept }  // WINDOW-06
-        log.debug("  \(useMinimize ? "minimize" : "hide", privacy: .public) \(app.localizedName ?? "?", privacy: .public): \(done)")
+        log.debug(
+            "  \(useMinimize ? "minimize" : "hide", privacy: .public) \(app.localizedName ?? "?", privacy: .public): \(done)"
+        )
     }
 
     // MARK: - Imports
-
-    /// Copies the settings of Keepaway, this app's name before version 0.2, once.
-    private static func importKeepawaySettings(into defaults: UserDefaults) {
-        guard !defaults.bool(forKey: SettingsKey.didImportKeepaway) else { return }
-        defaults.set(true, forKey: SettingsKey.didImportKeepaway)
-        guard let old = defaults.persistentDomain(forName: "dev.kelsoe.keepaway") else { return }
-        let keys = [SettingsKey.isEnabled, SettingsKey.hideOnSwitch, SettingsKey.hideOnReClick, SettingsKey.useMinimize,
-                    SettingsKey.keepOpen, SettingsKey.didImportWinDock]
-        for key in keys {
-            if let value = old[key] { defaults.set(value, forKey: key) }
-        }
-        log.debug("imported Keepaway settings")
-    }
 
     /// Copies WinDock's "Never auto-hide" apps once, as apps that are always kept open.
     private func importWinDockList() {

@@ -36,3 +36,12 @@ A macOS 26 menu bar app that hides the app you switch away from. Swift 6.2 packa
 - `TimelineView(.everyMinute)` gives the start of the minute as its date. Use `.now` for time-left text.
 
 <!-- /bmad:context -->
+
+## Updates (Sparkle)
+
+- Sparkle is a dependency of the `Upfront` target only. Keep `Core` and its tests free of it. Its tools (`generate_appcast`, `sign_update`) are in `.build/artifacts/sparkle/Sparkle/bin/` after a build.
+- `scripts/bundle.sh` embeds `Sparkle.framework` with `ditto`, deletes its XPC services (the app is not sandboxed) and adds the rpath `@executable_path/../Frameworks`. It signs `Autoupdate`, `Updater.app`, the framework, then the app, with one identity and without `--deep`. Keep that order.
+- Sparkle compares `CFBundleVersion`, which `bundle.sh` sets to the commit count. Release from a full clone: a shallow clone gives a low count.
+- The EdDSA private key is `SPARKLE_ED_PRIVATE_KEY` in the 1Password Environment `code-signing`. `release.sh` reads it with `op` and pipes it to the tools. Never write it to a file, the Keychain or the repo. `SUPublicEDKey` in `scripts/Info.plist` is its public key.
+- Each release carries its own `appcast.xml` with one item. `SUFeedURL` points at `releases/latest/download/`, so drafts and pre-releases never reach users.
+- `Updates` mirrors Sparkle's settings through KVO; Sparkle keeps them in Upfront's preferences, so do not add `SettingsKey` entries for them. Its user-driver delegate records a version that a scheduled check found, for the menu bar dot and the panel row.

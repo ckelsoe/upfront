@@ -44,7 +44,8 @@ struct SettingsView: View {
                     "Start at login",
                     isOn: Binding(
                         get: { loginStatus == .enabled || loginStatus == .requiresApproval },
-                        set: setStartAtLogin))
+                        // A closure, not a method reference: Swift 6.3 (CodeQL's compiler) crashes on that thunk.
+                        set: { setStartAtLogin($0) }))
                 if loginStatus == .requiresApproval {
                     Button("Approve in Login Items…") { SMAppService.openSystemSettingsLoginItems() }
                 }

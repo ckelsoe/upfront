@@ -81,7 +81,7 @@ In minimize mode, the menu of a running app lists its windows. Choose a window, 
 | Hide the front app when you click its Dock icon | On by default. |
 | Hide method | **Hide the app (like ⌘H)**, the default, or **Minimize its windows into the Dock**. For minimize, Upfront offers to turn on the Dock setting "Minimize windows into application icon". When you click **Turn On**, the Dock restarts. |
 | Start at login | Adds or removes the login item. On by default. |
-| Accessibility permission | Shows whether the permission is on, with a button to ask for it. |
+| Permissions | Lists each permission Upfront uses, with its state and a button. **Accessibility**: "Allowed" with **Open Settings…**, or "Not allowed: Upfront cannot hide apps" with **Allow…**. **Login Items**: "Allowed", "Needs approval in Login Items", "Off: Start at login is off" or "Not found", with **Open Login Items…**. |
 | Check for Updates… | Looks for a new version now. When the update window is already open, it brings that window to the front. The button is off only while Upfront checks or downloads in the background, with no window open. |
 | Check for updates automatically | Turns the daily check on or off. |
 | Download and install updates automatically | Off by default. When it is on, Upfront downloads each new version in the background and installs it when Upfront quits. It needs the daily check. |

@@ -47,17 +47,33 @@ struct SettingsView: View {
                         get: { loginStatus == .enabled || loginStatus == .requiresApproval },
                         // A closure, not a method reference: Swift 6.3 (CodeQL's compiler) crashes on that thunk.
                         set: { setStartAtLogin($0) }))
-                if loginStatus == .requiresApproval {
-                    Button("Approve in Login Items…") { SMAppService.openSystemSettingsLoginItems() }
-                }
                 if let loginError {
                     Text(loginError).foregroundStyle(.red)
                 }
-                LabeledContent("Accessibility permission") {
+            }
+            // Every permission Upfront uses, with its state and a way to ask for it or manage it (PERM-06, PERM-07).
+            Section("Permissions") {
+                LabeledContent {
+                    Button(engine.isTrusted ? "Open Settings…" : "Allow…", action: openAccessibilitySettings)
+                } label: {
+                    Text("Accessibility")
                     if engine.isTrusted {
-                        Label("Allowed", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        permissionState("Allowed", "checkmark.circle.fill", .green)
                     } else {
-                        Button("Allow…", action: requestAccessibility)
+                        permissionState(
+                            "Not allowed: Upfront cannot hide apps", "exclamationmark.triangle.fill", .orange)
+                    }
+                }
+                LabeledContent {
+                    Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
+                } label: {
+                    Text("Login Items")
+                    switch loginStatus {
+                    case .enabled: permissionState("Allowed", "checkmark.circle.fill", .green)
+                    case .requiresApproval:
+                        permissionState("Needs approval in Login Items", "exclamationmark.triangle.fill", .orange)
+                    case .notRegistered: permissionState("Off: Start at login is off", "minus.circle", .secondary)
+                    default: permissionState("Not found", "exclamationmark.triangle.fill", .orange)
                     }
                 }
             }
@@ -91,6 +107,14 @@ struct SettingsView: View {
                 intoAppIcon = minimizesIntoAppIcon
                 try? await Task.sleep(for: .seconds(1))
             }
+        }
+    }
+
+    /// A permission's state in words with an icon, so the colour is never the only sign.
+    private func permissionState(_ text: String, _ symbol: String, _ color: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).foregroundStyle(color).accessibilityHidden(true)
+            Text(text)
         }
     }
 

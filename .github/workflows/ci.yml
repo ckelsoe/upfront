@@ -19,13 +19,16 @@ jobs:
     name: Format, build and test
     runs-on: xcode-27
     timeout-minutes: 20
-    env:
-      # The Xcode that release builds use.
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Release builds use the newest Xcode 27, and the image does not always have that exact version yet.
+      - name: Use the newest Xcode 27
+        run: |
+          xcode="$(printf '%s\n' /Applications/Xcode_27.*.app | sort -V | tail -1)"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Using $xcode"
       - name: Check format
         run: swift format lint --strict -r Sources Tests Package.swift
       - name: Build, with warnings as errors

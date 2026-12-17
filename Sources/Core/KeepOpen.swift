@@ -57,11 +57,12 @@ public enum KeepOpenChoice: Hashable, Sendable {
 
     /// Gives the apps this choice. An until-quit rule is Keep Open in `rules` plus the app in `untilQuit`; any other
     /// choice takes the app out of `untilQuit` (KEEP-08, KEEP-11). With `keepLonger`, an app whose current rule lasts
-    /// longer keeps it (SET-04); Auto-Hide always applies (SET-05).
+    /// longer keeps it (SET-04); Auto-Hide always applies (SET-05). Returns what changed (SET-13).
+    @discardableResult
     public func apply(
         to bundleIDs: some Sequence<String>, rules: inout KeepOpenRules, untilQuit: inout Set<String>,
         keepLonger: Bool = false, now: Date, calendar: Calendar = .current
-    ) {
+    ) -> KeepOpenChange {
         let end: Date? =
             switch self {
             case .autoHide: nil
@@ -69,15 +70,30 @@ public enum KeepOpenChoice: Hashable, Sendable {
             case .timed(let time): time.end(from: now, calendar: calendar)
             }
         let length = RuleLength(end: end, untilQuit: self == .untilQuit, now: now)
+        var change = KeepOpenChange()
         for id in bundleIDs {
-            if keepLonger, self != .autoHide,
-                RuleLength(end: rules[id], untilQuit: untilQuit.contains(id), now: now) > length
-            {
+            let before = RuleLength(end: rules[id], untilQuit: untilQuit.contains(id), now: now)
+            if keepLonger, self != .autoHide, before > length {
+                change.keptLonger += 1
                 continue
             }
             rules[id] = end
             if self == .untilQuit { untilQuit.insert(id) } else { untilQuit.remove(id) }
+            if before != length { change.changed += 1 }
         }
+        return change
+    }
+}
+
+/// What a choice changed: the apps whose rule changed, and the apps that kept a longer rule (SET-13).
+public struct KeepOpenChange: Equatable, Sendable {
+    public var changed = 0
+    public var keptLonger = 0
+
+    /// The note under a set's row after a choice, or nil when there is nothing to add (SET-13).
+    public var setNote: String? {
+        if changed == 0 { return "No change: each app already has this choice or a longer one." }
+        return keptLonger == 0 ? nil : "\(appCount(keptLonger)) kept a longer choice."
     }
 }
 
@@ -132,12 +148,37 @@ public struct KeepOpenSet: Codable, Hashable, Sendable {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let bundleIDs = activeRules(rules, now: now).keys.sorted()
         guard !name.isEmpty, !bundleIDs.isEmpty else { return nil }
+        self.init(name: name, bundleIDs: bundleIDs)
+    }
+
+    private init(name: String, bundleIDs: [String]) {
         self.name = name
         self.bundleIDs = bundleIDs
+    }
+
+    /// The set with the app added or removed (SET-11). A set that loses its last app stays (SET-12).
+    public func including(_ bundleID: String, _ isIncluded: Bool) -> KeepOpenSet {
+        var ids = Set(bundleIDs)
+        if isIncluded { ids.insert(bundleID) } else { ids.remove(bundleID) }
+        return KeepOpenSet(name: name, bundleIDs: ids.sorted())
+    }
+
+    /// What the set's row says: "All kept open", "3 of 10 kept open", "Auto-hide" (SET-09), or "No apps" (SET-12).
+    public func status(rules: KeepOpenRules, now: Date) -> String {
+        let kept = bundleIDs.count { isKeptOpen($0, rules: rules, now: now) }
+        if bundleIDs.isEmpty { return "No apps" }
+        if kept == bundleIDs.count { return "All kept open" }
+        return kept == 0 ? "Auto-hide" : "\(kept) of \(bundleIDs.count) kept open"
     }
 }
 
 extension [KeepOpenSet] {
+    /// The set with this name, case ignored, as Save matches it (SET-02).
+    public func named(_ name: String) -> KeepOpenSet? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
     /// Adds the set, or replaces the set with the same name, case ignored (SET-02).
     public mutating func save(_ set: KeepOpenSet) {
         if let index = firstIndex(where: { $0.name.caseInsensitiveCompare(set.name) == .orderedSame }) {
@@ -157,6 +198,32 @@ extension [KeepOpenSet] {
 /// WINDOW-08); a Dock click minimizes them all (WINDOW-05).
 public func windowsToMinimize<Window>(_ windows: [Window], keepingKept: Bool, isKept: (Window) -> Bool) -> [Window] {
     keepingKept ? windows.filter { !isKept($0) } : windows
+}
+
+/// "1 app" or "3 apps".
+public func appCount(_ count: Int) -> String {
+    count == 1 ? "1 app" : "\(count) apps"
+}
+
+/// The panel's subtitle (PANEL-04).
+public func keptOpenSummary(count: Int) -> String {
+    count == 0 ? "Hides the app you switch away from." : "\(appCount(count)) kept open"
+}
+
+/// The panel's app sections, in the order given: apps kept open, running or not (PANEL-01), and the other running
+/// apps (PANEL-02). An app that neither runs nor is kept open has nothing to hide, so it is in neither.
+public func appSections<App>(
+    _ apps: [App], id: (App) -> String, isRunning: (App) -> Bool, rules: KeepOpenRules, now: Date
+) -> (kept: [App], others: [App]) {
+    let kept = apps.filter { isKeptOpen(id($0), rules: rules, now: now) }
+    let others = apps.filter { isRunning($0) && !isKeptOpen(id($0), rules: rules, now: now) }
+    return (kept, others)
+}
+
+/// True when the name contains the filter text, case and accents ignored. An empty filter matches every name (PANEL-03).
+public func nameMatches(_ name: String, filter: String) -> Bool {
+    let filter = filter.trimmingCharacters(in: .whitespaces)
+    return filter.isEmpty || name.range(of: filter, options: [.caseInsensitive, .diacriticInsensitive]) != nil
 }
 
 /// What an app's row says: "Auto-hide", "Kept open", "Kept open until quit", or "Kept open · 52m left".

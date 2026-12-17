@@ -17,6 +17,7 @@ On a Mac, each app you open stays on screen until you hide it, and old windows p
   - **Keep Open**: until you change it.
   - **Keep Open Until I Quit It**: until the app quits. The panel shows "Kept open until quit".
   - **Keep Open for 1, 2 or 4 Hours**, or **Keep Open Until Midnight**. The panel shows the time left, for example "Kept open · 52m left".
+- Lists your sets, then the kept-open apps, then the apps that hide. A filter finds an app or a set by name.
 - Saves the kept-open apps as a named set, so one click gives a group of apps the same choice.
 - In minimize mode, keeps the windows you pick open while the other windows of the app minimize.
 - Hides an app like ⌘H does, or minimizes its windows into the Dock.
@@ -52,17 +53,23 @@ Click the Upfront icon in the menu bar to open its panel.
 | Part | What it does |
 |---|---|
 | Update row | Shows when the daily check finds a new version. Click **Show** to see the update. |
-| On/off switch | Turns all hiding on or off. |
-| App list | Shows each running app, and each app with a keep-open choice that is not running. Click the status at the right end of a row to change the choice. |
+| On/off switch | Turns all hiding on or off. The line below it says how many apps are kept open. |
+| Filter | Shows only the sets and apps whose name contains the text. Case and accents do not matter. |
+| Sets | Shows each saved set with its number of apps and how many of them are kept open. Click the arrow to see the apps of a set. |
+| Kept open | Shows each app with a keep-open choice, running or not. An app that is not running shows in grey. **Save as Set…** saves these apps under a name. |
+| Hides when you leave | Shows the other running apps. Upfront hides each of them when you switch away. |
 | Settings… | Opens the Settings window. |
-| Sets | Gives each app in a saved set the same choice, or deletes the set. **Save Kept-Open Apps as Set…** saves the apps that are kept open now under a name. |
 | Quit Upfront | Stops the app until the next login or start. |
+
+To change the choice of an app, click the status or the arrow at the right end of its row. In the menu, **Sets** adds the app to a set or removes it. A check mark shows each set that holds the app.
 
 When a timed choice ends, Upfront hides the app within 30 seconds if a switch would hide it. That is, the app is behind the front app on the same display. If the app is in front or on another display, it stays on screen until you leave it.
 
 An app kept open until you quit it goes back to auto-hide when it quits. If it is not running when Upfront starts, it also goes back to auto-hide.
 
-When you give a set a choice, an app in the set keeps a choice that lasts longer. Keep Open lasts longest, then Until I Quit It, then the later end time. **Auto-Hide** applies to every app in the set. A set can hold apps that are not running: they get the choice and show in grey.
+To give every app in a set the same choice, click the status at the right end of the set's row. An app in the set keeps a choice that lasts longer. Keep Open lasts longest, then Until I Quit It, then the later end time. **Auto-Hide** applies to every app in the set. When an app keeps a longer choice, or when no app changes, a note under the set says so.
+
+A set can hold apps that are not running: they get the choice and show in grey. An app that is no longer installed shows its bundle ID. A set with no apps stays until you delete it. **Delete Set…** asks first, and the apps of the set keep their choices. When you save a set with the name of another set, the panel says that the new set replaces it.
 
 In minimize mode, the menu of a running app lists its windows. Choose a window, then **Keep This Window Open**. When you switch away from the app, its other windows minimize and that window stays. A click on the app's Dock icon still minimizes every window. A window choice ends when the window closes, the app quits or Upfront quits.
 

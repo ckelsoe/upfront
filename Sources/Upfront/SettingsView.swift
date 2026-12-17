@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(Engine.self) private var engine
+    @Environment(Updates.self) private var updates
     @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = true
     @AppStorage(SettingsKey.hideOnReClick) private var hideOnReClick = true
     @AppStorage(SettingsKey.useMinimize) private var useMinimize = false
@@ -61,7 +62,22 @@ struct SettingsView: View {
                 }
             }
             Section {
-                LabeledContent("Version", value: version)
+                LabeledContent("Version") {
+                    HStack {
+                        Text(version)
+                        Button("Check for Updates…") { updates.checkForUpdates() }
+                            .disabled(!updates.canCheckForUpdates)
+                    }
+                }
+                // Closures, as for Start at login above.
+                Toggle(
+                    "Check for updates automatically",
+                    isOn: Binding(get: { updates.automaticallyChecks }, set: { updates.setAutomaticallyChecks($0) }))
+                Toggle(
+                    "Download and install updates automatically",
+                    isOn: Binding(get: { updates.automaticallyInstalls }, set: { updates.setAutomaticallyInstalls($0) })
+                )
+                .disabled(!updates.allowsAutomaticInstall)
                 Button("Quit Upfront") { NSApp.terminate(nil) }
             }
         }

@@ -5,6 +5,7 @@ import SwiftUI
 /// The panel of the menu bar icon: an on/off switch, every app with its keep-open choice, and sets of apps.
 struct AppListView: View {
     @Environment(Engine.self) private var engine
+    @Environment(Updates.self) private var updates
     @Environment(\.openSettings) private var openSettings
     @AppStorage(SettingsKey.isEnabled) private var isEnabled = true
     @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = true
@@ -15,6 +16,19 @@ struct AppListView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // A scheduled check found an update; its window waits behind other windows (UPDATE-05, UPDATE-08).
+            if let version = updates.waitingVersion {
+                HStack {
+                    Label("Upfront \(version) is available", systemImage: "arrow.down.circle")
+                    Spacer()
+                    Button("Show") {
+                        NSApp.activate()  // as for Settings…: Sparkle's own activation can leave its window behind
+                        updates.checkForUpdates()
+                    }
+                }
+                .padding(12)
+                Divider()
+            }
             Toggle(isOn: $isEnabled) {
                 Text("Upfront").font(.headline)
                 Text("Hides the app you switch away from.")

@@ -22,6 +22,7 @@ On a Mac, each app you open stays on screen until you hide it, and old windows p
 - Hides an app like ⌘H does, or minimizes its windows into the Dock.
 - Keeps your choices after a restart.
 - Starts at login. It adds no icon to the Dock.
+- Updates itself. It checks for a new version once a day and asks before it installs one, unless you turn on automatic install.
 - Copies the "Never auto-hide" list from WinDock on first launch, if you used WinDock on this Mac.
 
 ## Requirements
@@ -50,6 +51,7 @@ Click the Upfront icon in the menu bar to open its panel.
 
 | Part | What it does |
 |---|---|
+| Update row | Shows when the daily check finds a new version. Click **Show** to see the update. |
 | On/off switch | Turns all hiding on or off. |
 | App list | Shows each running app, and each app with a keep-open choice that is not running. Click the status at the right end of a row to change the choice. |
 | Settings… | Opens the Settings window. |
@@ -73,10 +75,25 @@ In minimize mode, the menu of a running app lists its windows. Choose a window, 
 | Hide method | **Hide the app (like ⌘H)**, the default, or **Minimize its windows into the Dock**. For minimize, Upfront offers to turn on the Dock setting "Minimize windows into application icon". When you click **Turn On**, the Dock restarts. |
 | Start at login | Adds or removes the login item. On by default. |
 | Accessibility permission | Shows whether the permission is on, with a button to ask for it. |
+| Check for Updates… | Looks for a new version now. When the update window is already open, it brings that window to the front. The button is off only while Upfront checks or downloads in the background, with no window open. |
+| Check for updates automatically | Turns the daily check on or off. |
+| Download and install updates automatically | Off by default. When it is on, Upfront downloads each new version in the background and installs it when Upfront quits. It needs the daily check. |
+
+## Updates
+
+Upfront uses [Sparkle](https://sparkle-project.org) to update itself. Once a day, it reads a small file on GitHub that names the newest version. When a newer version is there, Upfront shows it and asks you to install it. When **Download and install updates automatically** is on, Upfront does not ask. It downloads the update in the background and installs it when Upfront quits, for example when you quit it, log out or restart. If Upfront runs for a long time, the update window opens so that you can install it.
+
+On the second launch, Upfront asks whether to check for updates automatically. The same window has a checkbox to download and install updates automatically. That checkbox is off unless you turn it on. You can change both choices in Settings at any time. **Check for Updates…** works with the daily check on or off.
+
+The update window from the daily check does not take focus. It waits behind your other windows, and the Upfront icon in the menu bar shows a dot. The panel shows the new version with a **Show** button, which brings the window to the front.
+
+Each update is signed. Before Sparkle installs an update, it checks the update's signature and the Apple Developer ID of the new app.
+
+A check reads one small file from GitHub, and GitHub redirects the request to its download servers. The request holds the Upfront and Sparkle versions and the standard headers that macOS adds, such as your preferred language. GitHub sees your IP address. To install an update, Upfront downloads its zip file from GitHub. Upfront sends nothing else: Sparkle's system profile stays off.
 
 ## Privacy
 
-Upfront makes no network connections and collects no data. It stores its settings, your keep-open choices and your sets in its macOS preferences. It changes one setting outside itself, the Dock setting above, and only when you click **Turn On**.
+Upfront collects no data. It connects to the network only to check for and download updates, as [Updates](#updates) describes. It stores its settings, your keep-open choices and your sets in its macOS preferences. It changes one setting outside itself, the Dock setting above, and only when you click **Turn On**.
 
 ## Build from source
 

@@ -12,3 +12,4 @@ Each file describes one feature of Upfront, one row per behaviour. The ID (`<FEA
 | [hide-method.md](hide-method.md) | METHOD | Hide or minimize |
 | [permission.md](permission.md) | PERM | The Accessibility permission |
 | [first-launch.md](first-launch.md) | LAUNCH | Login item and WinDock import |
+| [updates.md](updates.md) | UPDATE | Find and install new versions (Sparkle) |

@@ -181,8 +181,10 @@ final class Engine {
         guard !ended.isEmpty else { return }
         let front = NSWorkspace.shared.frontmostApplication.flatMap { isUserApp($0) ? $0 : nil } ?? lastActiveApp
         for id in ended {
+            let planned = rules[id]?.formatted(.iso8601) ?? "?"
             rules[id] = nil
-            log.debug("rule ended for \(id, privacy: .public)")
+            // .notice, which macOS keeps: the gap between the planned end and this line shows any App Nap delay.
+            log.notice("rule ended for \(id, privacy: .public), planned end \(planned, privacy: .public)")
             // Not running: nothing to hide. Each running copy is decided on its own.
             for app in runningApps where app.bundleIdentifier == id {
                 let hides = hidesWhenRuleEnds(

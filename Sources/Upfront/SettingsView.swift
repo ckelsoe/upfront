@@ -29,16 +29,22 @@ struct SettingsView: View {
                         }
                     } label: {
                         Text("Minimize windows into application icon is off")
-                        Text("Without it, minimized windows collect at the right end of the Dock. Turning it on restarts the Dock.")
+                        Text(
+                            "Without it, minimized windows collect at the right end of the Dock. Turning it on restarts the Dock."
+                        )
                     }
                 }
             } footer: {
-                Text("Upfront hides the previous app only when the new app is on the same display. To keep an app open, click the Upfront icon in the menu bar.")
+                Text(
+                    "Upfront hides the previous app only when the new app is on the same display. To keep an app open, click the Upfront icon in the menu bar."
+                )
             }
             Section {
-                Toggle("Start at login", isOn: Binding(
-                    get: { loginStatus == .enabled || loginStatus == .requiresApproval },
-                    set: setStartAtLogin))
+                Toggle(
+                    "Start at login",
+                    isOn: Binding(
+                        get: { loginStatus == .enabled || loginStatus == .requiresApproval },
+                        set: setStartAtLogin))
                 if loginStatus == .requiresApproval {
                     Button("Approve in Login Items…") { SMAppService.openSystemSettingsLoginItems() }
                 }

@@ -49,7 +49,11 @@ struct AppListView: View {
                         }
                     }
                     .padding(.vertical, 6)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { listHeight = $0 }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        listHeight = $0
+                    }
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 // A scroll view has no height of its own, and this window takes the height of its content.
@@ -125,13 +129,17 @@ struct AppListView: View {
     /// Running apps, plus apps with a keep-open rule that are not running, by name.
     private var rows: [AppRowData] {
         var rows = engine.runningApps.map {
-            AppRowData(id: $0.bundleIdentifier ?? "", name: $0.localizedName ?? $0.bundleIdentifier ?? "?", icon: $0.icon, app: $0)
+            AppRowData(
+                id: $0.bundleIdentifier ?? "", name: $0.localizedName ?? $0.bundleIdentifier ?? "?", icon: $0.icon,
+                app: $0)
         }
         let running = Set(rows.map(\.id))
         for id in engine.rules.keys where !running.contains(id) {
             let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
-            rows.append(AppRowData(id: id, name: url.map(appName) ?? id,
-                                   icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) }, app: nil))
+            rows.append(
+                AppRowData(
+                    id: id, name: url.map(appName) ?? id,
+                    icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) }, app: nil))
         }
         return rows.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
@@ -142,7 +150,8 @@ struct AppListView: View {
 
     private func openAccessibilitySettings() {
         requestAccessibility()  // adds Upfront to the list, so you only turn on its switch
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        NSWorkspace.shared.open(
+            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 }
 
@@ -217,9 +226,11 @@ private struct AppRow: View {
                 ForEach(appWindows.indices, id: \.self) { index in
                     let window = appWindows[index].element
                     Menu(appWindows[index].title) {
-                        Toggle("Keep This Window Open", isOn: Binding(
-                            get: { engine.keepsWindow(window, of: app) },
-                            set: { engine.keepWindow(window, of: app, $0) }))
+                        Toggle(
+                            "Keep This Window Open",
+                            isOn: Binding(
+                                get: { engine.keepsWindow(window, of: app) },
+                                set: { engine.keepWindow(window, of: app, $0) }))
                     }
                 }
             }

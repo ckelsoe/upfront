@@ -58,17 +58,23 @@ public enum KeepOpenChoice: Hashable, Sendable {
     /// Gives the apps this choice. An until-quit rule is Keep Open in `rules` plus the app in `untilQuit`; any other
     /// choice takes the app out of `untilQuit` (KEEP-08, KEEP-11). With `keepLonger`, an app whose current rule lasts
     /// longer keeps it (SET-04); Auto-Hide always applies (SET-05).
-    public func apply(to bundleIDs: some Sequence<String>, rules: inout KeepOpenRules, untilQuit: inout Set<String>,
-                      keepLonger: Bool = false, now: Date, calendar: Calendar = .current) {
-        let end: Date? = switch self {
-        case .autoHide: nil
-        case .keepOpen, .untilQuit: .distantFuture
-        case .timed(let time): time.end(from: now, calendar: calendar)
-        }
+    public func apply(
+        to bundleIDs: some Sequence<String>, rules: inout KeepOpenRules, untilQuit: inout Set<String>,
+        keepLonger: Bool = false, now: Date, calendar: Calendar = .current
+    ) {
+        let end: Date? =
+            switch self {
+            case .autoHide: nil
+            case .keepOpen, .untilQuit: .distantFuture
+            case .timed(let time): time.end(from: now, calendar: calendar)
+            }
         let length = RuleLength(end: end, untilQuit: self == .untilQuit, now: now)
         for id in bundleIDs {
             if keepLonger, self != .autoHide,
-               RuleLength(end: rules[id], untilQuit: untilQuit.contains(id), now: now) > length { continue }
+                RuleLength(end: rules[id], untilQuit: untilQuit.contains(id), now: now) > length
+            {
+                continue
+            }
             rules[id] = end
             if self == .untilQuit { untilQuit.insert(id) } else { untilQuit.remove(id) }
         }
@@ -77,18 +83,25 @@ public enum KeepOpenChoice: Hashable, Sendable {
 
 /// How long a rule lasts, to compare two rules (SET-04): Keep Open, then until quit, then the later end time.
 private enum RuleLength: Comparable {
-    case none, ends(Date), untilQuit, keepOpen
+    case none
+    case ends(Date)
+    case untilQuit, keepOpen
 
     init(end: Date?, untilQuit: Bool, now: Date) {
-        guard let end, end > now else { self = .none; return }
+        guard let end, end > now else {
+            self = .none
+            return
+        }
         self = end != .distantFuture ? .ends(end) : untilQuit ? .untilQuit : .keepOpen
     }
 }
 
 /// Ends the until-quit rules of those `apps` that are not in `running`: every until-quit app at start-up (KEEP-10), and
 /// the app that quit, with the bundle IDs of the apps that still run (KEEP-09). Other rules do not change.
-public func endUntilQuit(of apps: some Sequence<String>, running: Set<String>, rules: inout KeepOpenRules,
-                         untilQuit: inout Set<String>) {
+public func endUntilQuit(
+    of apps: some Sequence<String>, running: Set<String>, rules: inout KeepOpenRules,
+    untilQuit: inout Set<String>
+) {
     for id in untilQuit.intersection(apps).subtracting(running) {
         untilQuit.remove(id)
         rules[id] = nil
@@ -102,8 +115,10 @@ public func endedRules(_ rules: KeepOpenRules, now: Date) -> [String] {
 
 /// True when an app whose timed rule has just ended hides now: it runs on screen behind the front app on the same
 /// display, and Upfront hides on a switch (KEEP-12). Otherwise it stays until the next switch away (KEEP-13, KEEP-14).
-public func hidesWhenRuleEnds(isRunning: Bool, isHidden: Bool, isFront: Bool, onSameDisplay: @autoclosure () -> Bool,
-                              isEnabled: Bool, hidesOnSwitch: Bool) -> Bool {
+public func hidesWhenRuleEnds(
+    isRunning: Bool, isHidden: Bool, isFront: Bool, onSameDisplay: @autoclosure () -> Bool,
+    isEnabled: Bool, hidesOnSwitch: Bool
+) -> Bool {
     isEnabled && hidesOnSwitch && isRunning && !isHidden && !isFront && onSameDisplay()
 }
 
@@ -151,7 +166,8 @@ public func statusText(end: Date?, untilQuit: Bool = false, now: Date) -> String
     // A rule more than a year out is a "Keep Open" rule (Date.distantFuture).
     if end.timeIntervalSince(now) > 365 * 86_400 { return "Kept open" }
     let minutes = Int((end.timeIntervalSince(now) / 60).rounded(.up))
-    let hours = minutes / 60, rest = minutes % 60
+    let hours = minutes / 60
+    let rest = minutes % 60
     let left = hours == 0 ? "\(rest)m" : rest == 0 ? "\(hours)h" : "\(hours)h \(rest)m"
     return "Kept open · \(left) left"
 }

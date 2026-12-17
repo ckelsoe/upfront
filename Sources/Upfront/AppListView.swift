@@ -80,10 +80,7 @@ struct AppListView: View {
                     .foregroundStyle(.secondary)
                     .padding([.horizontal, .top], 12)
             }
-            TextField("Filter", text: $filter)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Filter")
-                .focused($isFilterFocused)
+            FilterField(text: $filter, isFocused: $isFilterFocused)
                 .disabled(isNamingSet)  // Save stores every kept-open app, so they all stay in view
                 .padding([.horizontal, .top], 12)
             ScrollView {
@@ -228,10 +225,58 @@ struct AppListView: View {
         FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
     }
 
-    private func openAccessibilitySettings() {
-        requestAccessibility()  // adds Upfront to the list, so you only turn on its switch
-        NSWorkspace.shared.open(
-            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+}
+
+/// The filter field: a magnifying glass, a solid background and an edge you can see, so it stands out on the glass
+/// panel, where the rounded-border style almost vanishes (PANEL-07).
+private struct FilterField: View {
+    @Environment(\.isEnabled) private var isEnabled
+    @Binding var text: String
+    var isFocused: FocusState<Bool>.Binding
+
+    var body: some View {
+        let focused = isFocused.wrappedValue
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("", text: $text)
+                .textFieldStyle(.plain)
+                .focused(isFocused)
+                .accessibilityLabel("Filter apps and sets")
+                // Drawn by hand: the system placeholder is too faint to read (about 2:1).
+                .overlay(alignment: .leading) {
+                    if text.isEmpty {
+                        Text("Filter apps and sets")
+                            .foregroundStyle(.primary.opacity(0.65))
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Clear filter")
+                .help("Clear filter")
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(Color(nsColor: .textBackgroundColor), in: .rect(cornerRadius: 7))
+        .overlay {
+            RoundedRectangle(cornerRadius: 7)
+                .strokeBorder(
+                    focused ? Color.accentColor : Color(nsColor: .secondaryLabelColor), lineWidth: focused ? 2 : 1)
+        }
+        // A click anywhere in the box, the magnifying glass included, starts typing, as in a native search field.
+        .contentShape(.rect)
+        .onTapGesture { isFocused.wrappedValue = true }
+        .opacity(isEnabled ? 1 : 0.5)  // the colours are fixed, so dim the field by hand while it is disabled
     }
 }
 

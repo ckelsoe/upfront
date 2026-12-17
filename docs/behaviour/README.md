@@ -11,6 +11,6 @@ Each file describes one feature of Upfront, one row per behaviour. The ID (`<FEA
 | [panel.md](panel.md) | PANEL | The menu bar panel: sections, filter, subtitle and footer |
 | [windows.md](windows.md) | WINDOW | Keep one window open in minimize mode |
 | [hide-method.md](hide-method.md) | METHOD | Hide or minimize |
-| [permission.md](permission.md) | PERM | The Accessibility permission |
+| [permission.md](permission.md) | PERM | Permissions: Accessibility, and the Settings rows for Accessibility and Login Items |
 | [first-launch.md](first-launch.md) | LAUNCH | Login item and WinDock import |
 | [updates.md](updates.md) | UPDATE | Find and install new versions (Sparkle) |

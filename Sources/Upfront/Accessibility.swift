@@ -9,6 +9,14 @@ func requestAccessibility() {
     AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
 }
 
+/// Adds Upfront to the Accessibility list, so you only turn on its switch, and opens that list in System Settings.
+/// When Upfront is already allowed, macOS shows no prompt and the list opens to manage it.
+func openAccessibilitySettings() {
+    requestAccessibility()
+    NSWorkspace.shared.open(
+        URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+}
+
 /// The Dock icon under a point in global display coordinates (top-left origin), as its app's file URL and title.
 func dockItem(at point: CGPoint) -> (url: URL?, title: String?)? {
     var element: AXUIElement?

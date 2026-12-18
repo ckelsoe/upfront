@@ -33,7 +33,7 @@ A macOS 26 menu bar app that hides the app you switch away from. Swift 6.2 packa
 ## Known pitfalls
 
 - A `ScrollView` in the `MenuBarExtra` window has no height of its own. Size it from its measured content, as `AppListView` does.
-- `TimelineView(.everyMinute)` gives the start of the minute as its date. Use `.now` for time-left text.
+- Do not read `.now` in a panel view's body. Each redraw would give every row a new time, so each keystroke in the filter would redraw every row. The panel's `now` changes once a minute, when it opens and when the rules change.
 
 <!-- /bmad:context -->
 

@@ -104,7 +104,8 @@ struct SettingsView: View {
             // These can change in System Settings while this window is open; the task ends when it closes.
             while !Task.isCancelled {
                 loginStatus = SMAppService.mainApp.status
-                intoAppIcon = minimizesIntoAppIcon
+                engine.checkTrust()  // Upfront polls the permission only until it is allowed (PERM-08)
+                if useMinimize { intoAppIcon = minimizesIntoAppIcon }  // a Dock preferences read: only when it shows
                 try? await Task.sleep(for: .seconds(1))
             }
         }

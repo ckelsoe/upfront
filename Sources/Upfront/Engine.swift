@@ -87,11 +87,7 @@ final class Engine {
         }
         refreshRunningApps()
         addMouseMonitor()
-        // macOS sends no notification when the permission changes, so poll. AXIsProcessTrusted is cheap.
-        trustTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkTrust() }
-        }
-        trustTimer?.tolerance = 0.5
+        pollTrustUntilAllowed()
         // shortcut: polls every 20 s, so with the tolerance a hide can come 30 s late; schedule per end time if that matters.
         // A poll also catches rules that ended while the Mac slept (KEEP-15).
         let ruleTimer = Timer(timeInterval: 20, repeats: true) { [weak self] _ in
@@ -140,7 +136,9 @@ final class Engine {
     }
 
     private func refreshRunningApps() {
-        runningApps = NSWorkspace.shared.runningApplications.filter { isUserApp($0) && $0.bundleIdentifier != nil }
+        let apps = NSWorkspace.shared.runningApplications.filter { isUserApp($0) && $0.bundleIdentifier != nil }
+        // This runs on each switch: an unchanged list must not redraw the panel.
+        if apps != runningApps { runningApps = apps }
     }
 
     /// Forgets the app's kept windows (WINDOW-06), and ends its until-quit rule when no other copy runs (KEEP-09).
@@ -201,13 +199,29 @@ final class Engine {
         }
     }
 
-    private func checkTrust() {
+    /// Reads the permission. The poll, the Accessibility notification, the panel and Settings call it.
+    func checkTrust() {
         let trusted = AXIsProcessTrusted()
         guard trusted != isTrusted else { return }
         isTrusted = trusted
         log.debug("accessibility trusted: \(trusted)")
         // A global mouse monitor added before the permission was given gets no events, so add it again.
         if trusted { addMouseMonitor() }
+        pollTrustUntilAllowed()
+    }
+
+    /// macOS sends no notification for a grant, so poll each second until Upfront is allowed (PERM-03).
+    /// A timer each second all day keeps the Mac from idling. Once Upfront is allowed, the poll stops (PERM-08).
+    private func pollTrustUntilAllowed() {
+        if isTrusted {
+            trustTimer?.invalidate()
+            trustTimer = nil
+        } else if trustTimer == nil {
+            trustTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkTrust() }
+            }
+            trustTimer?.tolerance = 0.5
+        }
     }
 
     private func addMouseMonitor() {
@@ -246,19 +260,22 @@ final class Engine {
     private func hideAfterSwitch(_ last: NSRunningApplication, newApp: NSRunningApplication, retry: Bool) {
         guard isUserApp(last), !last.isHidden else { return }
         let displayCount = NSScreen.screens.count
-        let newDisplay = display(of: newApp)
-        let lastDisplay = display(of: last)
-        if displayCount > 1, newDisplay == nil || lastDisplay == nil, retry {
-            // An app that just started may have no window yet: check again once it has one.
-            Task {
-                try? await Task.sleep(for: .milliseconds(200))
-                hideAfterSwitch(last, newApp: newApp, retry: false)
+        // With one display, both apps are on it: skip the two Accessibility lookups (SWITCH-01).
+        if displayCount > 1 {
+            let newDisplay = display(of: newApp)
+            let lastDisplay = display(of: last)
+            if newDisplay == nil || lastDisplay == nil, retry {
+                // An app that just started may have no window yet: check again once it has one.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    hideAfterSwitch(last, newApp: newApp, retry: false)
+                }
+                return
             }
-            return
-        }
-        guard onSameDisplay(newDisplay, lastDisplay, displayCount: displayCount) else {
-            log.debug("  \(last.localizedName ?? "?", privacy: .public) is on another display: not hidden")
-            return
+            guard onSameDisplay(newDisplay, lastDisplay, displayCount: displayCount) else {
+                log.debug("  \(last.localizedName ?? "?", privacy: .public) is on another display: not hidden")
+                return
+            }
         }
         hideNow(last, keepingWindows: true)
     }

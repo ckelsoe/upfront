@@ -7,8 +7,8 @@ struct AppListView: View {
     @Environment(Engine.self) private var engine
     @Environment(Updates.self) private var updates
     @Environment(\.openSettings) private var openSettings
-    @AppStorage(SettingsKey.isEnabled) private var isEnabled = true
-    @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = true
+    @AppStorage(SettingsKey.isEnabled) private var isEnabled = SettingsKey.isEnabledDefault
+    @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = SettingsKey.hideOnSwitchDefault
     @State private var listHeight: CGFloat = 0
     @State private var filter = ""
     @State private var isNamingSet = false
@@ -390,7 +390,7 @@ private struct SetRow: View {
 /// engine's rules, sets or windows still redraw it.
 private struct AppRow: View, Equatable {
     @Environment(Engine.self) private var engine
-    @AppStorage(SettingsKey.useMinimize) private var useMinimize = false
+    @AppStorage(SettingsKey.useMinimize) private var useMinimize = SettingsKey.useMinimizeDefault
     let row: AppRowData
     let now: Date
 

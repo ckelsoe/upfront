@@ -6,9 +6,9 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(Engine.self) private var engine
     @Environment(Updates.self) private var updates
-    @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = true
-    @AppStorage(SettingsKey.hideOnReClick) private var hideOnReClick = true
-    @AppStorage(SettingsKey.useMinimize) private var useMinimize = false
+    @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = SettingsKey.hideOnSwitchDefault
+    @AppStorage(SettingsKey.hideOnReClick) private var hideOnReClick = SettingsKey.hideOnReClickDefault
+    @AppStorage(SettingsKey.useMinimize) private var useMinimize = SettingsKey.useMinimizeDefault
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var loginError: String?
     @State private var intoAppIcon = minimizesIntoAppIcon

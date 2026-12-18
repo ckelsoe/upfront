@@ -5,6 +5,9 @@ import Foundation
 /// `Date.distantFuture` keeps the app open until you change it.
 public typealias KeepOpenRules = [String: Date]
 
+/// True for a rule with no end time: Keep Open, or until quit (KEEP-01, KEEP-08).
+public func isIndefinite(_ end: Date) -> Bool { end == .distantFuture }
+
 /// True while the app has a keep-open rule that has not ended.
 public func isKeptOpen(_ bundleID: String?, rules: KeepOpenRules, now: Date) -> Bool {
     guard let bundleID, let end = rules[bundleID] else { return false }
@@ -108,7 +111,7 @@ private enum RuleLength: Comparable {
             self = .none
             return
         }
-        self = end != .distantFuture ? .ends(end) : untilQuit ? .untilQuit : .keepOpen
+        self = !isIndefinite(end) ? .ends(end) : untilQuit ? .untilQuit : .keepOpen
     }
 }
 
@@ -230,8 +233,7 @@ public func nameMatches(_ name: String, filter: String) -> Bool {
 public func statusText(end: Date?, untilQuit: Bool = false, now: Date) -> String {
     guard let end, end > now else { return "Auto-hide" }
     if untilQuit { return "Kept open until quit" }
-    // A rule more than a year out is a "Keep Open" rule (Date.distantFuture).
-    if end.timeIntervalSince(now) > 365 * 86_400 { return "Kept open" }
+    if isIndefinite(end) { return "Kept open" }
     let minutes = Int((end.timeIntervalSince(now) / 60).rounded(.up))
     let hours = minutes / 60
     let rest = minutes % 60

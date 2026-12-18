@@ -237,69 +237,64 @@ final class Engine {
 
     private func appActivated(_ newApp: NSRunningApplication?) {
         refreshRunningApps()
-        guard defaults.bool(forKey: SettingsKey.isEnabled) else {
-            lastActiveApp = nil  // so turning Upfront on later does not hide a stale app
-            return
-        }
-        guard let newApp else { return }
-        // A click on the front app's Dock icon activates it again: mouseDown handles that.
+        // The same app again is a click on its Dock icon: mouseDown handles that.
         // Two hides at once make the front app flicker and break each other's checks.
-        if lastActiveApp?.processIdentifier == newApp.processIdentifier { return }
-        // System UI such as Notification Center is not a switch: keep the last real app.
-        guard isUserApp(newApp) else { return }
-        log.debug("switch to \(newApp.localizedName ?? "?", privacy: .public)")
-        if defaults.bool(forKey: SettingsKey.hideOnSwitch), let last = lastActiveApp,
-            !isKeptOpen(last.bundleIdentifier, rules: rules, now: .now)
-        {
-            hideAfterSwitch(last, newApp: newApp, retry: true)
+        let step = switchStep(
+            isEnabled: defaults.bool(forKey: SettingsKey.isEnabled),
+            hidesOnSwitch: defaults.bool(forKey: SettingsKey.hideOnSwitch),
+            isSameApp: newApp?.processIdentifier == lastActiveApp?.processIdentifier,
+            isUserApp: newApp.map(isUserApp) ?? false, hasLastApp: lastActiveApp != nil,
+            lastIsKeptOpen: isKeptOpen(lastActiveApp?.bundleIdentifier, rules: rules, now: .now))
+        switch step {
+        case .ignore: return
+        case .forgetLastApp: lastActiveApp = nil
+        case .remember, .hideLastApp:
+            log.debug("switch to \(newApp?.localizedName ?? "?", privacy: .public)")
+            if step == .hideLastApp, let last = lastActiveApp, let newApp {
+                hideAfterSwitch(last, newApp: newApp, retry: true)
+            }
+            lastActiveApp = newApp
         }
-        lastActiveApp = newApp
     }
 
     /// Hides the app you switched away from, but only when the new app is on the same display.
     private func hideAfterSwitch(_ last: NSRunningApplication, newApp: NSRunningApplication, retry: Bool) {
         guard isUserApp(last), !last.isHidden else { return }
         let displayCount = NSScreen.screens.count
-        // With one display, both apps are on it: skip the two Accessibility lookups (SWITCH-01).
-        if displayCount > 1 {
-            let newDisplay = display(of: newApp)
-            let lastDisplay = display(of: last)
-            if newDisplay == nil || lastDisplay == nil, retry {
-                // An app that just started may have no window yet: check again once it has one.
-                Task {
-                    try? await Task.sleep(for: .milliseconds(200))
-                    hideAfterSwitch(last, newApp: newApp, retry: false)
-                }
-                return
-            }
-            guard onSameDisplay(newDisplay, lastDisplay, displayCount: displayCount) else {
-                log.debug("  \(last.localizedName ?? "?", privacy: .public) is on another display: not hidden")
-                return
+        // With one display, skip the two Accessibility lookups.
+        let many = displayCount > 1
+        switch switchHide(
+            newDisplay: many ? display(of: newApp) : nil, lastDisplay: many ? display(of: last) : nil,
+            displayCount: displayCount, mayCheckAgain: retry)
+        {
+        case .hide: hideNow(last, keepingWindows: true)
+        case .keep: log.debug("  \(last.localizedName ?? "?", privacy: .public) is on another display: not hidden")
+        case .checkAgain:
+            Task {
+                try? await Task.sleep(for: .milliseconds(200))
+                hideAfterSwitch(last, newApp: newApp, retry: false)
             }
         }
-        hideNow(last, keepingWindows: true)
     }
 
-    /// A click on the Dock icon of the front app hides it, as on the Windows taskbar. Keep-open rules do not apply:
-    /// the click asks for it.
+    /// A click on the Dock icon of the front app hides it, as on the Windows taskbar.
     private func mouseDown(at point: CGPoint?) {
-        guard defaults.bool(forKey: SettingsKey.isEnabled), defaults.bool(forKey: SettingsKey.hideOnReClick),
-            let point, let item = dockItem(at: point)
-        else { return }
         // isUserApp, not isHidden: right after a click shows an app, isHidden can still read true.
-        guard let front = NSWorkspace.shared.frontmostApplication, isUserApp(front),
-            dockItemIsApp(
-                itemURL: item.url, itemTitle: item.title, appURL: front.bundleURL, appName: front.localizedName)
+        guard let front = NSWorkspace.shared.frontmostApplication,
+            dockClickHides(
+                isEnabled: defaults.bool(forKey: SettingsKey.isEnabled),
+                hidesOnClick: defaults.bool(forKey: SettingsKey.hideOnReClick), frontIsUserApp: isUserApp(front),
+                iconIsFrontApp: point.flatMap { dockItem(at: $0) }.map {
+                    dockItemIsApp(
+                        itemURL: $0.url, itemTitle: $0.title, appURL: front.bundleURL, appName: front.localizedName)
+                } ?? false,
+                // With no window on screen, the click restores a minimized window or opens one (DOCK-03).
+                hasWindowOnScreen: hasWindowOnScreen(front.processIdentifier))
         else { return }
-        // With no window on screen, the click restores a minimized window or opens one: never hide then.
-        guard hasWindowOnScreen(front.processIdentifier) else {
-            log.debug("Dock click on \(front.localizedName ?? "?", privacy: .public) with no window: macOS restores it")
-            return
-        }
         let pid = front.processIdentifier
         Task {
             try? await Task.sleep(for: .milliseconds(150))  // let the click reach the app first
-            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { return }  // DOCK-04
             hideNow(front, keepingWindows: false)  // a Dock click minimizes kept windows too (WINDOW-05)
         }
     }

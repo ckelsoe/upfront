@@ -7,38 +7,53 @@ struct AppListView: View {
     @Environment(Engine.self) private var engine
     @Environment(Updates.self) private var updates
     @Environment(\.openSettings) private var openSettings
-    @AppStorage(SettingsKey.isEnabled) private var isEnabled = true
-    @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = true
+    @AppStorage(SettingsKey.isEnabled) private var isEnabled = SettingsKey.isEnabledDefault
+    @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = SettingsKey.hideOnSwitchDefault
     @State private var listHeight: CGFloat = 0
     @State private var filter = ""
     @State private var isNamingSet = false
     @State private var setName = ""
     @State private var setToDelete: KeepOpenSet?
+    /// The time the rows show. It changes on open, on each minute and when the rules change.
+    /// A keystroke in the filter leaves it as it is, so unchanged rows skip their redraw.
+    @State private var now = Date.now
+    @State private var appInfo = AppInfoCache()
     @FocusState private var isSetNameFocused: Bool
     @FocusState private var isFilterFocused: Bool
 
     var body: some View {
-        // Redraws each minute, so the time left counts down and an app whose rule ended leaves "Kept open".
-        // Uses .now, not the context's date: that is the start of the minute, which adds a minute.
-        TimelineView(.everyMinute) { _ in
-            panel(now: .now)
-        }
-        .frame(width: 340)
-        // A filter left from the last opening would make apps look gone; the filter never has focus on open.
-        .onDisappear {
-            filter = ""
-            isFilterFocused = false
-        }
-        .alert(
-            "Delete the set “\(setToDelete?.name ?? "")”?",
-            isPresented: Binding(get: { setToDelete != nil }, set: { if !$0 { setToDelete = nil } }),
-            presenting: setToDelete
-        ) { set in
-            Button("Delete", role: .destructive) { engine.sets.delete(set) }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("Its apps keep their current choices.")
-        }
+        panel(now: now)
+            .frame(width: 340)
+            // Before the first frame: the panel keeps its state while closed, so `now` is from the last opening.
+            .onAppear {
+                now = .now
+                engine.checkTrust()  // Upfront polls the permission only until it is allowed (PERM-08)
+            }
+            // While the panel is open, the time left counts down and an app whose rule ended leaves "Kept open".
+            .task {
+                while (try? await Task.sleep(
+                    for: .seconds(60 - Date.now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)))) != nil
+                {
+                    now = .now
+                }
+            }
+            .onChange(of: engine.rules) { now = .now }  // a new rule's time left starts from the time of the choice
+            // A filter left from the last opening would make apps look gone; the filter never has focus on open.
+            .onDisappear {
+                filter = ""
+                isFilterFocused = false
+                appInfo.removeAll()  // an app installed or removed since then shows as it is now
+            }
+            .alert(
+                "Delete the set “\(setToDelete?.name ?? "")”?",
+                isPresented: Binding(get: { setToDelete != nil }, set: { if !$0 { setToDelete = nil } }),
+                presenting: setToDelete
+            ) { set in
+                Button("Delete", role: .destructive) { engine.sets.delete(set) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Its apps keep their current choices.")
+            }
     }
 
     private func panel(now: Date) -> some View {
@@ -117,13 +132,19 @@ struct AppListView: View {
     @ViewBuilder
     private func list(now: Date) -> some View {
         let sets = engine.sets.filter { nameMatches($0.name, filter: filter) }
-        let apps = rows.filter { nameMatches($0.name, filter: filter) }
+        let running = Dictionary(
+            engine.runningApps.compactMap { app in app.bundleIdentifier.map { ($0, app) } },
+            uniquingKeysWith: { a, _ in a })
+        // Running apps, plus apps with a keep-open rule that are not running, by name.
+        let allRows = Set(running.keys).union(engine.rules.keys).map { row(for: $0, running[$0]) }.sorted(by: byName)
+        let apps = allRows.filter { nameMatches($0.name, filter: filter) }
         let (kept, others) = appSections(apps, id: \.id, isRunning: \.isRunning, rules: engine.rules, now: now)
         VStack(alignment: .leading, spacing: 0) {
             if !sets.isEmpty {
                 sectionHeader("Sets")
                 ForEach(sets, id: \.name) { set in
-                    SetRow(set: set, apps: set.bundleIDs.map(row(for:)).sorted(by: byName), now: now) {
+                    SetRow(set: set, apps: set.bundleIDs.map { row(for: $0, running[$0]) }.sorted(by: byName), now: now)
+                    {
                         setToDelete = set
                     }
                 }
@@ -200,31 +221,42 @@ struct AppListView: View {
         isNamingSet = false
     }
 
-    /// Running apps, plus apps with a keep-open rule that are not running, by name.
-    private var rows: [AppRowData] {
-        let ids = Set(engine.runningApps.compactMap(\.bundleIdentifier)).union(engine.rules.keys)
-        return ids.map(row(for:)).sorted(by: byName)
-    }
-
     /// The row of an app: running, installed but not running, or not installed (its bundle ID in grey, SET-10).
-    private func row(for id: String) -> AppRowData {
-        if let app = engine.runningApps.first(where: { $0.bundleIdentifier == id }) {
-            return AppRowData(id: id, name: app.localizedName ?? id, icon: app.icon, app: app)
-        }
-        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
-        return AppRowData(
-            id: id, name: url.map(appName) ?? id, icon: url.map { NSWorkspace.shared.icon(forFile: $0.path) },
-            app: nil)
+    private func row(for id: String, _ app: NSRunningApplication?) -> AppRowData {
+        let info = appInfo.info(for: id, app: app)
+        return AppRowData(id: id, name: info.name, icon: info.icon, app: app)
     }
 
     private func byName(_ a: AppRowData, _ b: AppRowData) -> Bool {
         a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
     }
+}
 
-    private func appName(_ url: URL) -> String {
-        FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+/// App names and icons, looked up once while the panel is open. LaunchServices and icon loads are too slow for each
+/// keystroke. Also, an icon that stays the same object lets an unchanged row skip its redraw.
+final class AppInfoCache {
+    private var items: [String: (name: String, icon: NSImage?)] = [:]
+
+    func info(for id: String, app: NSRunningApplication?) -> (name: String, icon: NSImage?) {
+        // A running app's name can differ from its file name, so the two are kept apart. Bundle IDs have no spaces.
+        let key = app == nil ? "installed " + id : id
+        if let item = items[key] { return item }
+        let item: (name: String, icon: NSImage?)
+        if let app {
+            item = (app.localizedName ?? id, app.icon)
+        } else {
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+            item = (
+                url.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") }
+                    ?? id,
+                url.map { NSWorkspace.shared.icon(forFile: $0.path) }
+            )
+        }
+        items[key] = item
+        return item
     }
 
+    func removeAll() { items.removeAll() }
 }
 
 /// The filter field: a magnifying glass, a solid background and an edge you can see, so it stands out on the glass
@@ -280,7 +312,7 @@ private struct FilterField: View {
     }
 }
 
-struct AppRowData: Identifiable {
+nonisolated struct AppRowData: Identifiable, Equatable {  // nonisolated: AppRow compares it in its ==
     let id: String  // bundle ID
     let name: String
     let icon: NSImage?
@@ -354,11 +386,15 @@ private struct SetRow: View {
     }
 }
 
-private struct AppRow: View {
+/// Equatable, so a row whose app and time did not change skips its redraw when the panel redraws. Changes to the
+/// engine's rules, sets or windows still redraw it.
+private struct AppRow: View, Equatable {
     @Environment(Engine.self) private var engine
-    @AppStorage(SettingsKey.useMinimize) private var useMinimize = false
+    @AppStorage(SettingsKey.useMinimize) private var useMinimize = SettingsKey.useMinimizeDefault
     let row: AppRowData
     let now: Date
+
+    nonisolated static func == (a: AppRow, b: AppRow) -> Bool { a.row == b.row && a.now == b.now }
 
     var body: some View {
         let status = statusText(end: engine.rules[row.id], untilQuit: engine.untilQuit.contains(row.id), now: now)

@@ -5,6 +5,9 @@ import Foundation
 /// `Date.distantFuture` keeps the app open until you change it.
 public typealias KeepOpenRules = [String: Date]
 
+/// True for a rule with no end time: Keep Open, or until quit (KEEP-01, KEEP-08).
+public func isIndefinite(_ end: Date) -> Bool { end == .distantFuture }
+
 /// True while the app has a keep-open rule that has not ended.
 public func isKeptOpen(_ bundleID: String?, rules: KeepOpenRules, now: Date) -> Bool {
     guard let bundleID, let end = rules[bundleID] else { return false }
@@ -108,7 +111,7 @@ private enum RuleLength: Comparable {
             self = .none
             return
         }
-        self = end != .distantFuture ? .ends(end) : untilQuit ? .untilQuit : .keepOpen
+        self = !isIndefinite(end) ? .ends(end) : untilQuit ? .untilQuit : .keepOpen
     }
 }
 
@@ -230,8 +233,7 @@ public func nameMatches(_ name: String, filter: String) -> Bool {
 public func statusText(end: Date?, untilQuit: Bool = false, now: Date) -> String {
     guard let end, end > now else { return "Auto-hide" }
     if untilQuit { return "Kept open until quit" }
-    // A rule more than a year out is a "Keep Open" rule (Date.distantFuture).
-    if end.timeIntervalSince(now) > 365 * 86_400 { return "Kept open" }
+    if isIndefinite(end) { return "Kept open" }
     let minutes = Int((end.timeIntervalSince(now) / 60).rounded(.up))
     let hours = minutes / 60
     let rest = minutes % 60
@@ -249,4 +251,48 @@ public func dockItemIsApp(itemURL: URL?, itemTitle: String?, appURL: URL?, appNa
 /// True when two windows are on the same display. With one display, they always are.
 public func onSameDisplay(_ a: CGDirectDisplayID?, _ b: CGDirectDisplayID?, displayCount: Int) -> Bool {
     displayCount <= 1 || (a != nil && a == b)
+}
+
+// MARK: - Switch and Dock click
+
+/// What Upfront does when an app comes to the front (SWITCH).
+public enum SwitchStep: Equatable, Sendable {
+    /// Upfront is off: forget the last app, so that turning Upfront on later hides nothing from before (SWITCH-06).
+    case forgetLastApp
+    /// Not a switch: the same app again, or system UI. The last app stays the last app (SWITCH-05).
+    case ignore
+    /// The new app becomes the last app, and nothing hides (SWITCH-02, SWITCH-07).
+    case remember
+    /// Hide the last app, then the new app becomes the last app (SWITCH-01).
+    case hideLastApp
+}
+
+public func switchStep(
+    isEnabled: Bool, hidesOnSwitch: Bool, isSameApp: Bool, isUserApp: Bool, hasLastApp: Bool, lastIsKeptOpen: Bool
+) -> SwitchStep {
+    guard isEnabled else { return .forgetLastApp }
+    guard !isSameApp, isUserApp else { return .ignore }
+    return hidesOnSwitch && hasLastApp && !lastIsKeptOpen ? .hideLastApp : .remember
+}
+
+/// Whether the last app hides after a switch. A display is nil while its app has no window.
+/// With one display, both apps are on it, so the displays are not needed (SWITCH-01).
+public enum SwitchHide: Equatable, Sendable { case hide, keep, checkAgain }
+
+public func switchHide(
+    newDisplay: CGDirectDisplayID?, lastDisplay: CGDirectDisplayID?, displayCount: Int, mayCheckAgain: Bool
+) -> SwitchHide {
+    guard displayCount > 1 else { return .hide }
+    // An app that just started may have no window yet (SWITCH-04).
+    if newDisplay == nil || lastDisplay == nil, mayCheckAgain { return .checkAgain }
+    return onSameDisplay(newDisplay, lastDisplay, displayCount: displayCount) ? .hide : .keep  // SWITCH-03
+}
+
+/// True when a click on a Dock icon hides the front app. Keep-open rules do not apply: the click asks for it
+/// (DOCK-02). The last two facts cost Accessibility calls, so they are read only when needed.
+public func dockClickHides(
+    isEnabled: Bool, hidesOnClick: Bool, frontIsUserApp: Bool,
+    iconIsFrontApp: @autoclosure () -> Bool, hasWindowOnScreen: @autoclosure () -> Bool
+) -> Bool {
+    isEnabled && hidesOnClick && frontIsUserApp && iconIsFrontApp() && hasWindowOnScreen()
 }

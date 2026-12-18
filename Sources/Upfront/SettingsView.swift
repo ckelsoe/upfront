@@ -6,9 +6,9 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(Engine.self) private var engine
     @Environment(Updates.self) private var updates
-    @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = true
-    @AppStorage(SettingsKey.hideOnReClick) private var hideOnReClick = true
-    @AppStorage(SettingsKey.useMinimize) private var useMinimize = false
+    @AppStorage(SettingsKey.hideOnSwitch) private var hideOnSwitch = SettingsKey.hideOnSwitchDefault
+    @AppStorage(SettingsKey.hideOnReClick) private var hideOnReClick = SettingsKey.hideOnReClickDefault
+    @AppStorage(SettingsKey.useMinimize) private var useMinimize = SettingsKey.useMinimizeDefault
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var loginError: String?
     @State private var intoAppIcon = minimizesIntoAppIcon
@@ -104,7 +104,8 @@ struct SettingsView: View {
             // These can change in System Settings while this window is open; the task ends when it closes.
             while !Task.isCancelled {
                 loginStatus = SMAppService.mainApp.status
-                intoAppIcon = minimizesIntoAppIcon
+                engine.checkTrust()  // Upfront polls the permission only until it is allowed (PERM-08)
+                if useMinimize { intoAppIcon = minimizesIntoAppIcon }  // a Dock preferences read: only when it shows
                 try? await Task.sleep(for: .seconds(1))
             }
         }

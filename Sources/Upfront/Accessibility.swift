@@ -86,7 +86,7 @@ func minimize(_ app: NSRunningApplication, keepingKept: Bool, kept: inout [AXUIE
 /// (WINDOW-01).
 func windows(of app: NSRunningApplication) -> [(element: AXUIElement, title: String)] {
     let element = AXUIElementCreateApplication(app.processIdentifier)
-    // The panel asks on each redraw, on the main actor: an app that does not answer must not hold it up.
+    // The panel asks when the app's row redraws, on the main actor: an app that does not answer must not hold it up.
     AXUIElementSetMessagingTimeout(element, 0.25)
     let windows = attribute(element, kAXWindowsAttribute) as? [AXUIElement] ?? []
     return windows.filter { attribute($0, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole }.map { window in

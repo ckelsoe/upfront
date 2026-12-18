@@ -19,5 +19,14 @@ enum SettingsKey {
     /// Set once WinDock's "Never auto-hide" list was copied (Bool).
     static let didImportWinDock = "didImportWinDock"
 
-    static let defaults: [String: Any] = [isEnabled: true, hideOnSwitch: true, hideOnReClick: true, useMinimize: false]
+    // The defaults. Each @AppStorage of these keys uses the same constant.
+    static let isEnabledDefault = true
+    static let hideOnSwitchDefault = true
+    static let hideOnReClickDefault = true
+    static let useMinimizeDefault = false
+
+    static let defaults: [String: Any] = [
+        isEnabled: isEnabledDefault, hideOnSwitch: hideOnSwitchDefault, hideOnReClick: hideOnReClickDefault,
+        useMinimize: useMinimizeDefault,
+    ]
 }

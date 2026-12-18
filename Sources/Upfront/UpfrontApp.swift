@@ -5,7 +5,7 @@ import SwiftUI
 @main
 struct UpfrontApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
-    @AppStorage(SettingsKey.isEnabled) private var isEnabled = true
+    @AppStorage(SettingsKey.isEnabled) private var isEnabled = SettingsKey.isEnabledDefault
 
     var body: some Scene {
         MenuBarExtra {
